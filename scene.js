@@ -23,7 +23,7 @@ class Scene {
   pop(x, y, n, t) { this.fx.push({ x, y, n, t: 0, s: t }); if (this.fx.length > 24) this.fx.shift(); }
   popAt(h, n) { if (h.k === 'plot') { const r = this.rect(h.i); this.pop(r.x + 6, r.y, n); } else if (h.k === 'tree') this.pop(this.ox + 64 + h.i * 20, 18, n); else { const o = this.walk[h.i]; if (o) this.pop(this.ox + o.x + 4, PY + o.y - 12, n); } }
   back(S) {
-    const w = S.wx, s = Game.season(S), id = [this.W, w, s, Object.keys(S.fix).join()].join(); if (this.bg === id) return; this.bg = id; const g = Pix.pen(this.W, H), { W, ox } = this; this.b = g.cv;
+    const w = S.wx, s = Game.season(S), id = [this.W, w, s, Object.keys(S.fix).join(), S.deco || ''].join(); if (this.bg === id) return; this.bg = id; const g = Pix.pen(this.W, H), { W, ox } = this; this.b = g.cv;
     const sky = { sun: ['#8fd8f7', '#c9f0fb'], rain: ['#9db7cf', '#c6d5e0'], heat: ['#ffc27a', '#ffe6a8'], storm: ['#6d739b', '#9a9fc0'], snow: ['#b9cfe6', '#e6f0fa'] }[w];
     const L = [['#8fcf69', '#a3dc7a', '#7dbf5a', '#a9dbb0', '#7fc48a'], ['#7fc957', '#98da6b', '#6cb648', '#9ad69a', '#6dba72'], ['#c9b45a', '#dccb72', '#b69c48', '#e3b27a', '#cf8f58'], ['#dfe9f2', '#f2f7fc', '#c9d8e6', '#d3e2ef', '#b7cde0']][s];
     g.r(0, 0, W, 40, sky[0]).r(0, 14, W, 30, sky[1]); for (let x = 0; x < W; x += 2) g.r(x, 13, 1, 1, sky[1]).r(x + 1, 14, 1, 1, sky[0]);
@@ -36,6 +36,13 @@ class Scene {
     if (!S.fix.house) { h.r(ox + 14, 14, 9, 5, '#a5724c').r(ox + 13, 13, 11, 1, '#4b2d3a').r(ox + 38, 18, 7, 4, '#4b2d3a').l(ox + 36, 21, ox + 46, 17, '#c08a5a', 2).l(ox + 14, 34, ox + 24, 42, '#c08a5a', 2).l(ox + 24, 34, ox + 14, 42, '#a5724c', 2).p(L[2], ox + 8, 50, ox + 9, 47, ox + 10, 50, ox + 30, 51, ox + 31, 48); }
     if (!S.fix.barn1) { h.r(ox + 134, 18, 7, 4, '#4b2d3a').l(ox + 132, 21, ox + 142, 17, '#c08a5a', 2).r(ox + 160, 32, 6, 7, '#4b2d3a').l(ox + 158, 37, ox + 168, 33, '#c08a5a', 2); }
     if (s === 3) { for (let x = 0; x < 34; x += 3) h.r(ox + 12 + x, 8 + (x % 2), 3, 2, '#fff'); for (let x = 0; x < 28; x += 3) h.r(ox + 136 + x, 12 + (x % 2), 3, 2, '#fff'); }
+    // 마을 부탁을 들어주고 받은 장식
+    const D = S.deco || [];
+    if (D.includes('꽃길')) for (let x = 4; x < 172; x += 7) { const q = ['#ef5d7a', '#ffd24a', '#fff', '#b58ae0'][x % 4]; g.r(ox + x, 52, 1, 3, '#4f8a35').r(ox + x - 1, 50, 3, 3, q).p('#ffb02e', ox + x, 51); }
+    if (D.includes('작은 연못')) g.e(ox + 146, PY + 24, 17, 8, '#7f899a').e(ox + 146, PY + 24, 15, 6, '#7cc4ea').e(ox + 142, PY + 22, 6, 1, '#c9ecfb').e(ox + 152, PY + 26, 2, 1, '#5fae4c');
+    if (D.includes('깃발 장식')) for (let i = 0; i < 9; i++) { const x = ox + 50 + i * 9, y = 14 + Math.round(Math.sin(i / 8 * Math.PI) * 5); h.r(x, y, 9, 1, '#4b2d3a').r(x + 2, y + 1, 5, 2, ['#ef5d7a', '#ffd24a', '#5d8fe0'][i % 3]).r(x + 3, y + 3, 3, 2, ['#ef5d7a', '#ffd24a', '#5d8fe0'][i % 3]); }
+    if (D.includes('등불')) for (const x of [54, 118]) h.r(ox + x, 38, 2, 16, '#4b2d3a').r(ox + x - 2, 33, 6, 6, '#4b2d3a').r(ox + x - 1, 34, 4, 4, '#ffe08a');
+    if (D.includes('바람개비')) h.r(ox + 146, 0, 1, 10, '#4b2d3a').r(ox + 142, 1, 4, 3, '#ef5d7a').r(ox + 147, 2, 4, 3, '#ffd24a').r(ox + 144, 4, 3, 4, '#5d8fe0');
     if (ox > 34) { const put = (n, x, y) => { g.c.imageSmoothingEnabled = false; g.c.drawImage(A[n], x, y, 32, 32); }; if (S.fix.well) put('well', ox - 34, 60); if (S.fix.stall) put('stall', ox - 34, 100); if (S.fix.green) put('green', ox + 178, 70); }
     const X = ox + 2, FW = 172; g.r(X, PY, FW, H - PY - 2, L[1]); g.r(X, PY + 1, FW, 2, '#c08a5a'); for (let x = X; x < X + FW; x += 13) g.r(x, PY - 2, 3, 7, '#e2b483').r(x + 2, PY - 2, 1, 7, '#a5724c'); g.r(ox + 156, H - 14, 14, 5, '#8f5f40').r(ox + 157, H - 14, 12, 3, '#ffd24a');
   }
@@ -76,8 +83,6 @@ class Scene {
     for (const e of this.fx) { e.t += dt; c.globalAlpha = Math.max(0, 1 - e.t * 1.1); c.drawImage(A[e.n], e.x, Math.round(e.y - e.t * 22)); } c.globalAlpha = 1; this.fx = this.fx.filter(e => e.t < .9);
     if (w === 'rain' || w === 'storm') { c.fillStyle = w === 'rain' ? '#d9efffbb' : '#e6e9ffcc'; for (let i = 0; i < W / 3; i++) { const y = (hash(i, 3) * H + (calm.matches ? 0 : f * 170)) % H, x = (hash(i, 7) * W - y * .15 + W) % W; c.fillRect(Math.floor(x), Math.floor(y), 1, 4); } }
     if (w === 'snow') { c.fillStyle = '#ffffffee'; for (let i = 0; i < W / 4; i++) c.fillRect(Math.floor((hash(i, 5) * W + Math.sin(f + i) * 3 + W) % W), Math.floor((hash(i, 2) * H + (calm.matches ? 0 : f * 14)) % H), i % 3 ? 1 : 2, i % 3 ? 1 : 2); }
-    // 하루의 빛: 아침, 낮, 노을, 밤
-    const q = S.t % Game.DAY / Game.DAY, tint = q < .08 ? ['255,190,120', .22 * (1 - q / .08)] : q > .78 ? ['34,28,84', Math.min(.42, (q - .78) / .1 * .42) * (q > .96 ? (1 - q) / .04 * .8 + .2 : 1)] : q > .66 ? ['255,140,70', (q - .66) / .12 * .24] : null; if (tint) { c.fillStyle = `rgba(${tint[0]},${tint[1].toFixed(3)})`; c.fillRect(0, 0, W, H); if (q > .82) { c.fillStyle = '#ffe08a'; c.fillRect(ox + 14, 34, 4, 3); c.fillRect(ox + 20, 34, 4, 3); } }
     if (w === 'storm') { c.fillStyle = '#2f2a5a33'; c.fillRect(0, 0, W, H); } if (w === 'heat') { c.fillStyle = '#ff9d3c1f'; c.fillRect(0, 0, W, H); }
   }
 }

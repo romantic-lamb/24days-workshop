@@ -1,30 +1,30 @@
-// 할머니네 농장: 게임 규칙과 수치. 화면과 무관하며 모든 상태는 JSON 하나(S)에 들어간다. 시간 단위는 초.
+// 할머니네 농장: 게임 규칙과 수치. 화면과 무관하며 모든 상태는 JSON 하나(S)에 들어간다. 시계는 없다. sleep을 부를 때만 하루가 지난다.
 (function (root) {
 'use strict';
-const DAY = 180, SDAYS = 5, SEASONS = ['봄', '여름', '가을', '겨울'], PLOTS = 24;
-// s: 제철, t: 자라는 시간, y: 수확량, re: 다시 열리는 시간(모두 세 번)
+const SDAYS = 12, SEASONS = ['봄', '여름', '가을', '겨울'], PLOTS = 24;
+// s: 제철, t: 자라는 날수(물 준 날만 센다), y: 수확량, re: 다시 열리는 날수(모두 세 번)
 const CROPS = {
-  wheat:   { n: '밀', s: [0, 2], t: 40, y: 4, v: 3, seed: 3 },
-  turnip:  { n: '순무', s: [0, 3], t: 35, y: 3, v: 5, seed: 4 },
-  potato:  { n: '감자', s: [0], t: 50, y: 4, v: 6, seed: 7 },
-  berry:   { n: '딸기', s: [0], t: 65, y: 3, v: 9, seed: 16, re: 40 },
-  herb:    { n: '허브', s: [0, 1], t: 45, y: 3, v: 6, seed: 5 },
-  tomato:  { n: '토마토', s: [1], t: 65, y: 3, v: 8, seed: 14, re: 40 },
-  corn:    { n: '옥수수', s: [1], t: 70, y: 4, v: 8, seed: 10 },
-  pepper:  { n: '고추', s: [1], t: 60, y: 4, v: 8, seed: 9 },
-  sunflower: { n: '해바라기', s: [1], t: 70, y: 3, v: 10, seed: 9 },
-  soy:     { n: '콩', s: [2], t: 55, y: 4, v: 7, seed: 8 },
-  pumpkin: { n: '호박', s: [2], t: 95, y: 3, v: 18, seed: 18 },
-  grape:   { n: '포도', s: [2], t: 80, y: 3, v: 11, seed: 22, re: 50 },
-  beet:    { n: '사탕무', s: [2, 3], t: 55, y: 4, v: 6, seed: 7 },
-  cabbage: { n: '배추', s: [3], t: 65, y: 3, v: 11, seed: 10 },
+  wheat:   { n: '밀', s: [0, 2], t: 3, y: 4, v: 3, seed: 3 },
+  turnip:  { n: '순무', s: [0, 3], t: 2, y: 3, v: 5, seed: 4 },
+  potato:  { n: '감자', s: [0], t: 4, y: 4, v: 6, seed: 7 },
+  berry:   { n: '딸기', s: [0], t: 5, y: 3, v: 9, seed: 16, re: 2 },
+  herb:    { n: '허브', s: [0, 1], t: 3, y: 3, v: 6, seed: 5 },
+  tomato:  { n: '토마토', s: [1], t: 5, y: 3, v: 8, seed: 14, re: 2 },
+  corn:    { n: '옥수수', s: [1], t: 5, y: 4, v: 8, seed: 10 },
+  pepper:  { n: '고추', s: [1], t: 4, y: 4, v: 8, seed: 9 },
+  sunflower: { n: '해바라기', s: [1], t: 5, y: 3, v: 10, seed: 9 },
+  soy:     { n: '콩', s: [2], t: 4, y: 4, v: 7, seed: 8 },
+  pumpkin: { n: '호박', s: [2], t: 7, y: 3, v: 18, seed: 18 },
+  grape:   { n: '포도', s: [2], t: 6, y: 3, v: 11, seed: 22, re: 2 },
+  beet:    { n: '사탕무', s: [2, 3], t: 4, y: 4, v: 6, seed: 7 },
+  cabbage: { n: '배추', s: [3], t: 5, y: 3, v: 11, seed: 10 },
 };
 const ANIMALS = {
-  hen:   { n: '닭', names: ['꼬꼬', '삐약', '노랑'], g: 'egg', t: 55, out: 2, cost: 90 },
-  goat:  { n: '염소', names: ['고집이', '매애', '뿔이'], g: 'milk', t: 70, out: 3, cost: 160 },
-  sheep: { n: '양', names: ['몽실', '구름', '솜이'], g: 'wool', t: 95, out: 3, cost: 220 },
-  pig:   { n: '돼지', names: ['킁킁', '통통', '분홍'], g: 'truffle', t: 110, out: 1, cost: 320 },
-  bee:   { n: '벌통', names: ['윙윙', '붕붕', '달콤'], g: 'honey', t: 90, out: 2, cost: 200, noFeed: 1 },
+  hen:   { n: '닭', names: ['꼬꼬', '삐약', '노랑'], g: 'egg', t: 1, out: 2, cost: 90 },
+  goat:  { n: '염소', names: ['고집이', '매애', '뿔이'], g: 'milk', t: 1, out: 3, cost: 160 },
+  sheep: { n: '양', names: ['몽실', '구름', '솜이'], g: 'wool', t: 2, out: 3, cost: 220 },
+  pig:   { n: '돼지', names: ['킁킁', '통통', '분홍'], g: 'truffle', t: 3, out: 1, cost: 320 },
+  bee:   { n: '벌통', names: ['윙윙', '붕붕', '달콤'], g: 'honey', t: 2, out: 2, cost: 200, noFeed: 1 },
 };
 const BASIC = {
   egg: ['달걀', 8], milk: ['우유', 9], wool: ['양털', 13], truffle: ['송로버섯', 60], honey: ['꿀', 16], log: ['통나무', 5], stone: ['돌', 9],
@@ -46,7 +46,7 @@ const STATIONS = {
   loom:  { n: '물레와 베틀', g: 'weave', cost: 260, d: '양털로 실을 잣고 옷감을 짜요' },
   gift:  { n: '포장대', g: 'weave', cost: 320, d: '완성품을 모아 값비싼 꾸러미를 꾸려요' },
 };
-// at: 작업대, in: 재료, out: 개수, l: 손품(값에 더해진다), wait: 익는 시간
+// at: 작업대, in: 재료, out: 개수, l: 손품(값에 더해진다), wait: 익는 날수
 const RECIPES = {
   plank:     { n: '판자', at: 'wood', in: { log: 2 }, out: 1, l: 4 },
   crate:     { n: '나무 상자', at: 'wood', in: { plank: 2 }, out: 1, l: 10 },
@@ -80,9 +80,9 @@ const RECIPES = {
   cream:     { n: '생크림', at: 'churn', in: { milk: 1, sugar: 1 }, out: 1, l: 7 },
   cheese:    { n: '치즈', at: 'churn', in: { milk: 2, salt: 1 }, out: 1, l: 9 },
   icecream:  { n: '바닐라 아이스크림', at: 'churn', in: { cream: 1, vanilla: 1, egg: 1 }, out: 1, l: 18 },
-  pickle:    { n: '순무 피클', at: 'jar', in: { turnip: 2, salt: 1, jarglass: 1 }, out: 1, l: 11, wait: 60 },
-  doenjang:  { n: '된장', at: 'jar', in: { soy: 3, salt: 2 }, out: 1, l: 20, wait: 120 },
-  kimchi:    { n: '김치', at: 'jar', in: { cabbage: 2, chili: 1, salt: 1 }, out: 1, l: 22, wait: 100 },
+  pickle:    { n: '순무 피클', at: 'jar', in: { turnip: 2, salt: 1, jarglass: 1 }, out: 1, l: 11, wait: 2 },
+  doenjang:  { n: '된장', at: 'jar', in: { soy: 3, salt: 2 }, out: 1, l: 20, wait: 5 },
+  kimchi:    { n: '김치', at: 'jar', in: { cabbage: 2, chili: 1, salt: 1 }, out: 1, l: 22, wait: 3 },
   oil:       { n: '해바라기유', at: 'press', in: { sunflower: 2, jarglass: 1 }, out: 1, l: 9 },
   juice:     { n: '포도주스', at: 'press', in: { grape: 2, jarglass: 1 }, out: 1, l: 10 },
   truffleoil: { n: '송로 기름', at: 'press', in: { oil: 1, truffle: 1 }, out: 1, l: 28 },
@@ -99,7 +99,7 @@ const RECIPES = {
 const FIX = {
   axe:    { n: '도끼', cost: 40, d: '그루터기를 뽑고 나무를 두 배로 빨리 베요' },
   pick:   { n: '곡괭이', cost: 110, d: '밭을 막은 바위를 깨요' },
-  well:   { n: '우물 되살리기', cost: 220, need: { plank: 2, stone: 4 }, d: '물을 주면 두 배 오래 촉촉해요' },
+  well:   { n: '우물 되살리기', cost: 220, need: { plank: 2, stone: 4 }, d: '한 번 물을 주면 이틀 동안 촉촉해요' },
   house:  { n: '집 고치기', cost: 300, need: { plank: 6 }, d: '약속을 두 개 더 맡아요' },
   barn1:  { n: '헛간 고치기', cost: 260, need: { plank: 5 }, d: '동물 칸이 3칸 늘어요' },
   stall:  { n: '장터 가판대', cost: 350, need: { crate: 2 }, d: '장터에서 10% 더 받아요' },
@@ -113,8 +113,8 @@ const CLIENTS = {
   manok:  { n: '여관주인 만옥', like: ['jar', 'pot', 'loom'], say: ['오늘 손님이 많아요.', '맛없으면 안 받아요?'] },
   baek:   { n: '미식가 백 선생', like: ['gift', 'press', 'churn', 'oven'], say: ['평범한 건 사양하지요.', '제 혀를 놀라게 해 보시오.'], fussy: 1 },
 };
-const MODES = { easy: { n: '느긋하게', debt: .5, pay: .4, time: 1.4 }, norm: { n: '보통', debt: 1, pay: 1, time: 1 }, hard: { n: '빡빡하게', debt: 1.2, pay: 1.35, time: .8 } };
-const DEBT = 18000, PAY = [300, 800, 1600, 2500, 3200];
+const MODES = { easy: { n: '느긋하게', debt: .5, pay: .4, slack: 4 }, norm: { n: '보통', debt: 1, pay: 1, slack: 2 }, hard: { n: '빡빡하게', debt: 1.2, pay: 1.35, slack: 0 } };
+const DEBT = 36000, PAY = [300, 700, 1300, 1900, 2400];
 const QM = [0, 1, 1.35, 1.8], WEATHER = { sun: '맑음', rain: '비', heat: '폭염', storm: '폭풍', snow: '눈' };
 
 const ITEMS = {};
@@ -139,37 +139,39 @@ const pick = (S, a) => a[Math.floor(rnd(S) * a.length)];
 const plot = ob => ({ c: null, g: 0, w: 0, h: 0, weed: 0, ob: ob || null, hp: ob ? { weed: 2, stump: 4, rock: 5 }[ob] : 0 });
 
 function create(seed, mode) {
-  const S = { v: 2, rs: seed | 0, mode, t: 0, gold: 60, debt: DEBT * MODES[mode].debt, paid: 0, rep: 15, inv: {}, mk: {}, hot: null, st: { wood: 1, mill: 1 }, fix: {}, plots: [], trees: [0, 0, 0].map(() => ({ hp: 4, t: 0 })),
-    an: [], jars: [], board: [], pr: [], id: 1, nextOrder: 25, skill: {}, seen: {}, ch: 0, cnt: {}, wx: 'sun', wx2: 'sun', crow: null, nextCrow: 200, nextWeed: 80, ev: [], over: 0, streak: 0 };
+  const S = { v: 3, rs: seed | 0, mode, t: 0, gold: 80, debt: DEBT * MODES[mode].debt, paid: 0, rep: 15, inv: {}, mk: {}, hot: null, st: { wood: 1, mill: 1 }, fix: {}, plots: [], trees: [0, 0, 0].map(() => ({ hp: 4, t: 0 })),
+    an: [], jars: [], board: [], pr: [], id: 1, skill: {}, seen: {}, ch: 0, cnt: {}, wx: 'sun', wx2: 'sun', crow: null, ev: [], over: 0, streak: 0 };
   const map = 'wwwssr' + '...wss' + '...wsr' + 'wwwwrr';
   for (const c of map) S.plots.push(plot({ w: 'weed', s: 'stump', r: 'rock' }[c]));
-  return S;
+  // 할머니가 남겨 둔 작물 몇 칸과 베어 낸 나무. 첫 며칠이 비지 않게 한다
+  for (const [i, c, g] of [[6, 'wheat', 2], [7, 'wheat', 2], [8, 'wheat', 1], [12, 'turnip', 0]]) Object.assign(S.plots[i], { c, g, w: 1, f: 1 }); S.trees[1] = { hp: 0, t: 1 }; S.trees[2] = { hp: 0, t: 2 };
+  for (let i = 0; i < 9 && S.board.length < 2; i++) post(S); return S;
 }
 // ---------- 조회 ----------
-const day = S => Math.floor(S.t / DAY), season = S => Math.floor(day(S) / SDAYS) % 4, sday = S => day(S) % SDAYS + 1, seasonNo = S => Math.floor(day(S) / SDAYS);
-const seasonLeft = S => (seasonNo(S) + 1) * SDAYS * DAY - S.t;
+const day = S => S.t, season = S => Math.floor(day(S) / SDAYS) % 4, sday = S => day(S) % SDAYS + 1, seasonNo = S => Math.floor(day(S) / SDAYS);
+const seasonLeft = S => (seasonNo(S) + 1) * SDAYS - S.t;
 const due = S => Math.min(S.debt, Math.max(0, Math.round((PAY[Math.min(PAY.length - 1, seasonNo(S))] + (S.late || 0)) * MODES[S.mode].pay) - S.paid));
 const has = (S, b, q = 1) => { if (!graded(b)) return S.inv[b] || 0; let n = 0; for (let i = q; i <= 3; i++) n += S.inv[b + ':' + i] || 0; return n; };
 const count = (S, b) => has(S, b, 1);
 const slots = S => 3 + (S.fix.house ? 2 : 0), stalls = S => 3 + (S.fix.barn1 ? 3 : 0) + (S.fix.barn2 ? 3 : 0);
-const batch = (S, st) => [0, 3, 6, 10][S.st[st] || 0];
+const batch = (S, st) => [0, 5, 10, 20][S.st[st] || 0];
 const fit = (S, c, s = season(S)) => { if (S.fix.green) return 1; const d = Math.min(...CROPS[c].s.map(x => Math.min((x - s + 4) % 4, (s - x + 4) % 4))); return [1, .75, .5][d]; };
 const yieldOf = (S, c) => Math.max(1, Math.round(CROPS[c].y * fit(S, c)));
 const ripe = p => !!p.c && p.g >= CROPS[p.c].t;
 const price = (S, k, less = 0) => { const { b, q } = split(k); return Math.max(1, Math.round(ITEMS[b].v * (q ? QM[q] : 1) * Math.max(.45, (S.mk[b] ?? 1) - .04 * less) * (S.hot === b ? 1.5 : 1) * (S.fix.stall ? 1.1 : 1) * .8)); };
 const upCost = (S, st) => S.st[st] === 1 ? { cost: 100 + Math.round(STATIONS[st].cost * .8), need: { plank: 3 } } : { cost: 400 + STATIONS[st].cost * 2, need: { plank: 6, stone: 3 } };
 const anCost = (S, k) => Math.round(ANIMALS[k].cost * (1 + .5 * S.an.filter(a => a.k === k).length));
-const skilled = (S, b) => (S.skill[b] || 0) >= 5;
+const skilled = (S, b) => (S.skill[b] || 0) >= 4, master = (S, b) => (S.skill[b] || 0) >= 10;
 const rank = S => Math.min(5, Math.floor(S.rep / 20) + 1);
 function maxMake(S, b, best) { const R = RECIPES[b]; let n = batch(S, R.at); for (const i in R.in) n = Math.min(n, Math.floor(count(S, i) / R.in[i])); return n; }
 function canMakeEver(S, b, seen = {}) {
   if (GOODS[b]) return true; if (CROPS[b]) return fit(S, b) >= .75 || count(S, b) >= 4; if (b === 'log' || b === 'stone') return true;
-  if (BASIC[b]) return S.an.some(a => ANIMALS[a.k].g === b); const R = RECIPES[b]; return !!S.st[R.at] && Object.keys(R.in).every(i => count(S, i) >= 2 || canMakeEver(S, i));
+  if (b === 'honey' && season(S) === 3) return count(S, b) >= 4; if (BASIC[b]) return S.an.some(a => ANIMALS[a.k].g === b); const R = RECIPES[b]; return !!S.st[R.at] && Object.keys(R.in).every(i => count(S, i) >= 2 || canMakeEver(S, i));
 }
-// 처음부터 만들 때 걸리는 시간 어림: 가장 오래 자라는 재료 + 공정마다 손 가는 시간
+// 처음부터 만들 때 걸리는 날수 어림: 가장 오래 걸리는 재료 + 익는 날. 손으로 만드는 일은 하루도 걸리지 않는다
 function lead(b, q = 1) {
-  if (GOODS[b]) return 0; if (CROPS[b]) return CROPS[b].t + 15; if (BASIC[b]) { const a = Object.values(ANIMALS).find(a => a.g === b); return a ? a.t * Math.ceil(q / a.out / 2) : 30; }
-  const R = RECIPES[b], n = Math.ceil(q / R.out); return Math.max(...Object.entries(R.in).map(([i, k]) => lead(i, k * n))) + 14 * Math.ceil(n / 4) + (R.wait || 0);
+  if (GOODS[b]) return 0; if (CROPS[b]) return CROPS[b].t + (q > 40 ? 2 : 0); if (BASIC[b]) { const a = Object.values(ANIMALS).find(a => a.g === b); return a ? a.t * Math.ceil(q / a.out / 2) : 1; }
+  const R = RECIPES[b], n = Math.ceil(q / R.out); return Math.max(...Object.entries(R.in).map(([i, k]) => lead(i, k * n))) + (R.wait || 0);
 }
 const canDeliver = (S, o) => o.it.every(i => has(S, i.b, i.q) >= i.n);
 const total = (o) => o.it.reduce((a, i) => a + ITEMS[i.b].v * (graded(i.b) ? QM[i.q] : 1) * i.n, 0);
@@ -198,22 +200,53 @@ function order(S) {
     const v = ITEMS[b].v, n = craft ? Math.max(1, Math.min(8, Math.round((30 + r * 32) * (.6 + rnd(S) * .7) / v / kinds) || 1)) : 4 + Math.floor(rnd(S) * (3 + r));
     const x = rnd(S); it.push({ b, n, q: !craft ? 1 : K.fussy ? (x < .4 ? 3 : 2) : x < .06 * (r - 1) ? 3 : x < .16 * r ? 2 : 1 });
   }
-  if (!it.length) return null; const L = Math.max(...it.map(i => lead(i.b, i.n))), rush = r >= 2 && rnd(S) < .18, o = { id: S.id++, cl, it, rush: rush ? 1 : 0, say: Math.floor(rnd(S) * 2), exp: S.t + 150 };
-  o.dur = Math.round(((L + 25 * it.length) * (rush ? 1.05 : 1.6) + (rush ? 35 : 80)) * MODES[S.mode].time); o.pay = Math.round(total(o) * (rush ? 1.85 : 1.45) * (K.fussy ? 1.15 : 1) * (1 + r * .03)) + 4; o.rep = 2 + Math.min(4, Math.max(...it.map(i => tier[i.b] || 0))) + (rush ? 1 : 0); return o;
+  if (!it.length) return null; const L = Math.max(...it.map(i => lead(i.b, i.n))), o = { id: S.id++, cl, it, say: Math.floor(rnd(S) * 2), exp: S.t + 2 + Math.floor(rnd(S) * 3) };
+  o.dur = Math.max(3, Math.ceil(L * 1.25) + 2 + MODES[S.mode].slack); o.pay = Math.round(total(o) * 1.45 * (K.fussy ? 1.15 : 1) * (1 + r * .03)) + 4; o.rep = 2 + Math.min(4, Math.max(...it.map(i => tier[i.b] || 0))); return o;
 }
 function festival(S) {
-  const all = Object.keys(RECIPES).filter(b => !PLAIN[b] && canMakeEver(S, b)).sort((a, b) => ITEMS[b].v - ITEMS[a].v).slice(0, 6); if (all.length < 2) return; const a = pick(S, all), b = pick(S, all.filter(x => x !== a));
-  const it = [a, b].map(b => ({ b, n: Math.max(2, Math.min(8, Math.round((90 + seasonNo(S) * 70) / ITEMS[b].v))), q: 2 })), o = { id: S.id++, fest: 1, it, exp: seasonLeft(S) + S.t }; o.pay = Math.round(total(o) * 1.9); o.dl = o.exp; o.rep = 8; S.fest = o;
+  const all = Object.keys(RECIPES).filter(b => !PLAIN[b] && canMakeEver(S, b) && lead(b, 3) < seasonLeft(S)).sort((a, b) => ITEMS[b].v - ITEMS[a].v).slice(0, 6); if (all.length < 2) return; const a = pick(S, all), b = pick(S, all.filter(x => x !== a));
+  const it = [a, b].map(b => ({ b, n: Math.max(2, Math.min(8, Math.round((90 + seasonNo(S) * 70) / ITEMS[b].v))), q: 2 })), o = { id: S.id++, fest: 1, it, exp: S.t + seasonLeft(S) - 1 }; o.pay = Math.round(total(o) * 1.9); o.dl = o.exp; o.rep = 8; S.fest = o;
   say(S, 'fest', `${SEASONS[season(S)]} 축제가 열려요! 특별 주문이 왔어요`);
 }
 
-// ---------- 시간의 흐름 ----------
-function rollWeather(S, s) { const x = rnd(S); return s === 3 ? (x < .5 ? 'snow' : 'sun') : s === 1 ? (x < .45 ? 'sun' : x < .65 ? 'rain' : x < .88 ? 'heat' : 'storm') : x < .58 ? 'sun' : x < .9 ? 'rain' : 'storm'; }
-function newDay(S) {
-  const d = day(S); S.wx = S.wx2; S.wx2 = rollWeather(S, Math.floor((d + 1) / SDAYS) % 4); const c = Object.keys(ITEMS).filter(b => S.seen[b] && !GOODS[b] && ITEMS[b].k !== 'wood'); S.hot = c.length ? pick(S, c) : null;
-  if (S.wx === 'storm') { let n = 0; for (const p of S.plots) if (!p.ob && !p.weed && rnd(S) < .35) { p.weed = 1; n++; } say(S, 'storm', '폭풍이 불어 밭에 잡풀이 날아들었어요', 1); }
-  if (d % SDAYS === 0) settle(S); if (sday(S) === 3) festival(S);
+// 마을 부탁: 기한 없는 큰 주문. 다 들어주면 농장에 장식이 하나씩 생긴다. 빚을 갚은 뒤에도 계절마다 온다
+const DECO = ['꽃길', '깃발 장식', '작은 연못', '등불', '바람개비'];
+function wish(S) {
+  const all = Object.keys(RECIPES).filter(b => !PLAIN[b] && canMakeEver(S, b)); if (all.length < 6) return; const it = [];
+  while (it.length < 3) { const b = pick(S, all); if (it.some(i => i.b === b)) continue; it.push({ b, n: Math.max(2, Math.min(10, Math.round((160 + seasonNo(S) * 50) / ITEMS[b].v))), q: 2 }); }
+  S.wish = { id: S.id++, wish: 1, it, rep: 10, deco: DECO[(S.cnt.wish || 0)] || null }; S.wish.pay = Math.round(total(S.wish) * 1.25); say(S, 'heart', S.wish.deco ? `마을 부탁이 왔어요. 들어주면 ${S.wish.deco}${josa(S.wish.deco, '을', '를')} 만들어 준대요` : '마을 부탁이 왔어요');
 }
+// ---------- 밤과 아침 ----------
+function rollWeather(S, s) { const x = rnd(S); return s === 3 ? (x < .5 ? 'snow' : 'sun') : s === 1 ? (x < .5 ? 'sun' : x < .72 ? 'rain' : x < .92 ? 'heat' : 'storm') : x < .64 ? 'sun' : x < .93 ? 'rain' : 'storm'; }
+// 하루를 마친다. 물 준 작물이 자라고, 동물이 먹고, 장독이 익고, 아침에 새 주문이 붙는다. 밤사이 일은 S.ev에 담는다
+function sleep(S) {
+  let grown = 0; const snow = S.wx === 'snow' && !S.fix.green;
+  for (const p of S.plots) { if (p.c && !ripe(p) && p.w > 0) { p.g += p.weed ? .5 : 1; if (ripe(p)) grown++; } p.w = Math.max(0, p.w - (S.wx === 'heat' ? 2 : 1)); }
+  if (S.crow) { const p = S.plots[S.crow.i]; if (p.c) { say(S, 'crow', `까마귀가 ${name(p.c)} 한 칸을 먹고 갔어요`, 1); p.c = null; p.g = p.h = 0; } S.crow = null; }
+  for (const t of S.trees) if (t.hp <= 0 && --t.t <= 0) t.hp = 4;
+  let full = 0; for (const a of S.an) {
+    const A = ANIMALS[a.k]; a.pet = 0; a.love = Math.max(0, a.love - 4); if (a.full) continue; if (a.k === 'bee' && season(S) === 3) continue;
+    if (!a.fed && !A.noFeed) { if (S.inv.feed) { sub(S, 'feed', 1); a.fed = 1; a.cry = 0; } else { a.cry = 1; say(S, a.k + '0', `${a.n}${josa(a.n, '이', '가')} 굶었어요. 사료를 사 두세요`, 1); continue; } }
+    if (++a.t >= A.t) { a.t = 0; a.fed = 0; a.full = 1; full++; }
+  }
+  for (const j of S.jars) if (j.t > 0 && --j.t <= 0) say(S, j.b, `${nameOf(j.b)} 다 익었어요`);
+  for (const k in S.mk) if ((S.mk[k] += .1) >= 1) delete S.mk[k];
+  S.t++; S.wx = S.wx2; S.wx2 = rollWeather(S, Math.floor((S.t + 1) / SDAYS) % 4); if (S.wx === 'rain' || S.wx === 'storm') for (const p of S.plots) if (!p.ob) p.w = Math.max(p.w, 1);
+  if (grown) say(S, 'sickle', `작물 ${grown}칸이 다 자랐어요`); if (full) say(S, 'egg', `동물 ${full}마리가 거둘 게 생겼어요`);
+  const open = S.plots.filter(p => !p.ob && !p.weed); let n = S.wx === 'storm' ? 4 : Math.floor(rnd(S) * 3); if (S.wx === 'storm') say(S, 'storm', '폭풍에 잡풀이 날아들었어요', 1); while (n-- > 0 && open.length) open.splice(Math.floor(rnd(S) * open.length), 1)[0].weed = 1;
+  const r = S.plots.map((p, i) => i).filter(i => ripe(S.plots[i])); if (r.length && S.t > 4 && rnd(S) < .25) { S.crow = { i: pick(S, r) }; say(S, 'crow', '까마귀가 밭에 앉아 있어요. 자기 전에 쫓아 주세요'); }
+  const c = Object.keys(ITEMS).filter(b => S.seen[b] && !GOODS[b] && ITEMS[b].k !== 'wood'); S.hot = c.length ? pick(S, c) : null;
+  for (const o of [...S.pr]) if (o.dl < S.t) { S.pr.splice(S.pr.indexOf(o), 1); S.rep = Math.max(0, S.rep - 5); S.streak = 0; S.sfail = (S.sfail || 0) + 1; say(S, o.cl, `${CLIENTS[o.cl].n}의 주문 날짜를 넘겼어요. 평판 -5`, 1); }
+  if (S.fest && S.fest.exp < S.t) { S.fest = null; say(S, 'fest', '축제가 끝났어요. 축제 주문은 다음 계절에 또 와요'); }
+  S.board = S.board.filter(o => o.exp >= S.t); let k = 0; for (let i = S.board.length < 2 || rnd(S) < .5 ? 2 : 1; i > 0 && S.board.length < 5; i--) if (post(S)) k++; if (k) say(S, 'note', `새 주문이 ${k}장 붙었어요`);
+  if (S.t % SDAYS === 0) settle(S); if (sday(S) === 5) festival(S); if (sday(S) === 2 && seasonNo(S) >= 2 && !S.wish) wish(S); check(S);
+}
+const nameOf = b => name(b) + josa(name(b), '이', '가');
+function post(S) { const o = order(S); if (!o || S.board.concat(S.pr).some(x => x.it[0].b === o.it[0].b)) return 0; S.board.push(o); return 1; }
+const kinds = (S, p) => Object.keys(S.cnt).filter(k => k.startsWith(p) && S.cnt[k] > 0).length;
+function check(S) {
+  while (kinds(S, 'm_') >= ((S.kr || 0) + 1) * 10) { S.kr = (S.kr || 0) + 1; const g = S.kr * 100; S.gold += g; say(S, 'star', `${S.kr * 10}가지를 만들어 봤어요! 도감 선물 ${g}전`); }
+  while (S.ch < CHAPTERS.length && CHAPTERS[S.ch].ok(S)) { const c = CHAPTERS[S.ch]; S.gold += c.gold; say(S, 'star', `일기 한 장을 채웠어요: ${c.n} (+${c.gold}전)`); S.ch++; } }
 function settle(S) {
   // 계절이 바뀔 때, 지난 계절에 갚기로 한 돈을 다 냈는지 본다
   const n = seasonNo(S) - 1, need = Math.min(S.debt, Math.max(0, Math.round((PAY[Math.min(PAY.length - 1, n)] + (S.late || 0)) * MODES[S.mode].pay) - S.paid)), auto = Math.min(need, S.gold); S.gold -= auto; S.debt -= auto; const miss = need - auto;
@@ -222,49 +255,30 @@ function settle(S) {
   S.paid = S.inc = S.sdone = S.sfail = 0; tally(S, miss > 0 ? 'missed' : 'settled'); checkDebt(S);
 }
 function checkDebt(S) { if (S.debt <= 0 && !S.over) { S.debt = 0; S.over = 1; S.freeAt = S.t; say(S, 'star', '빚을 모두 갚았어요! 농장은 이제 온전히 당신 것이에요'); } }
-function tick(S, dt) {
-  while (dt > 0) { const d = Math.min(dt, .5); step(S, d); dt -= d; } }
-function step(S, dt) {
-  const d0 = day(S); S.t += dt; if (day(S) !== d0) newDay(S);
-  const wet = S.wx === 'rain' || S.wx === 'storm', dry = (S.wx === 'heat' ? 2 : 1) * (S.fix.well ? .5 : 1);
-  for (const p of S.plots) {
-    if (wet && !p.ob) p.w = Math.max(p.w, 20); if (p.c && !ripe(p) && p.w > 0) p.g += dt * (p.weed ? .4 : 1) * (S.wx === 'snow' && !S.fix.green ? .8 : 1); p.w = Math.max(0, p.w - dt * dry);
-  }
-  for (const t of S.trees) if (t.hp <= 0 && (t.t -= dt) <= 0) t.hp = 4;
-  for (const a of S.an) {
-    const A = ANIMALS[a.k]; a.love = Math.max(0, a.love - dt * .12); if (a.full) continue;
-    if (!a.fed && !A.noFeed) { if (S.inv.feed) { sub(S, 'feed', 1); a.fed = 1; a.cry = 0; } else { if (!a.cry) { a.cry = 1; say(S, a.k + '0', `${a.n}${josa(a.n, '이', '가')} 배고파해요. 사료가 필요해요`, 1); } continue; } }
-    if (a.k === 'bee' && season(S) === 3) continue; a.t += dt * (.7 + a.love / 100 * .6); if (a.t >= A.t) { a.t = 0; a.fed = 0; a.full = 1; }
-  }
-  for (const j of S.jars) if (j.t > 0 && (j.t -= dt) <= 0) say(S, j.b, `장독대에서 ${name(j.b)}${josa(name(j.b), '이', '가')} 다 익었어요`);
-  for (const k in S.mk) if ((S.mk[k] += dt * .0022) >= 1) delete S.mk[k];
-  if ((S.nextWeed -= dt) <= 0) { S.nextWeed = 45 + rnd(S) * 50; const a = S.plots.filter(p => !p.ob && !p.weed); if (a.length) pick(S, a).weed = 1; }
-  if (S.crow) { if ((S.crow.t -= dt) <= 0) { const p = S.plots[S.crow.i]; if (p.c) { say(S, 'crow', `까마귀가 ${name(p.c)}${josa(name(p.c), '을', '를')} 한 칸 쪼아 먹었어요`, 1); p.c = null; p.g = p.h = 0; } S.crow = null; } }
-  else if ((S.nextCrow -= dt) <= 0) { S.nextCrow = 70 + rnd(S) * 90; const a = S.plots.map((p, i) => i).filter(i => ripe(S.plots[i])); if (a.length) S.crow = { i: pick(S, a), t: 14 }; }
-  S.board = S.board.filter(o => o.exp > S.t);
-  if ((S.nextOrder -= dt) <= 0) { S.nextOrder = (S.board.length ? 26 : 12) + rnd(S) * 22; if (S.board.length < 5) { const o = order(S); if (o && !S.board.some(x => x.cl === o.cl && x.it[0].b === o.it[0].b)) S.board.push(o); } }
-  for (const o of [...S.pr]) if (o.dl <= S.t) { S.pr.splice(S.pr.indexOf(o), 1); S.rep = Math.max(0, S.rep - 6); S.streak = 0; S.sfail = (S.sfail || 0) + 1; say(S, o.cl, `${CLIENTS[o.cl].n}의 주문 시간을 넘겼어요. 평판 -6`, 1); }
-  if (S.fest && S.fest.exp <= S.t) S.fest = null;
-  while (S.ch < CHAPTERS.length && CHAPTERS[S.ch].ok(S)) { const c = CHAPTERS[S.ch]; S.gold += c.gold; say(S, 'star', `일기 한 장을 채웠어요: ${c.n} (+${c.gold}전)`); S.ch++; }
-}
-
 // ---------- 일기장 이야기(길잡이) ----------
 const C = (S, k) => S.cnt[k] || 0;
 const CHAPTERS = [
   { n: '돌아온 집', d: '할머니의 농장은 풀밭이 됐다. 손 도구로 밭의 잡초를 세 칸 정리하자.', p: S => [C(S, 'clear'), 3], gold: 10 },
-  { n: '첫 씨앗', d: '씨앗 도구로 밀을 심고, 물뿌리개로 물을 주자. 밀 8개를 거두면 된다.', p: S => [C(S, 'h_wheat'), 8], gold: 15 },
+  { n: '첫 씨앗', d: '할머니가 남긴 밀이 자라고 있다. 밀을 더 심고 물을 주자. 자고 나면 자란다. 밀 8개를 거두자.', p: S => [C(S, 'h_wheat'), 8], gold: 15 },
   { n: '맷돌 소리', d: '작업장의 맷돌로 밀을 갈아 밀가루 2개를 만들자. 맷돌은 천천히, 고르게.', p: S => [C(S, 'm_flour'), 2], gold: 15 },
   { n: '할머니의 반죽', d: '반죽대를 들이고, 장터 잡화점에서 이스트를 사서 빵 반죽 2개를 치대자.', p: S => [C(S, 'm_dough'), 2], gold: 40 },
   { n: '화덕에 불을', d: '화덕을 들이고 첫 빵 2개를 굽자. 불은 너무 세지도 약하지도 않게.', p: S => [C(S, 'm_bread'), 2], gold: 30 },
-  { n: '마을 게시판', d: '주문 게시판에서 약속을 맡아 시간 안에 두 번 납품하자.', p: S => [C(S, 'done'), 2], gold: 40 },
+  { n: '마을 게시판', d: '주문 게시판에서 약속을 맡아 날짜 안에 두 번 납품하자.', p: S => [C(S, 'done'), 2], gold: 40 },
   { n: '나무 냄새', d: '밭 위쪽 나무를 베어 통나무를 얻고, 목공대에서 판자 3개를 켜자.', p: S => [C(S, 'm_plank'), 3], gold: 40 },
   { n: '새 식구', d: '목장에서 동물을 한 마리 들이자. 사료를 챙기고 가끔 쓰다듬어 주자.', p: S => [S.an.length, 1], gold: 50 },
   { n: '별 세 개', d: '무엇이든 별 셋짜리 물건을 만들자. 손끝의 일이다.', p: S => [C(S, 'star3'), 1], gold: 60 },
-  { n: '첫 고비', d: '계절이 끝나기 전에 이번 계절 몫의 빚을 갚자.', p: S => [C(S, 'settled'), 1], gold: 80 },
+  { n: '첫 고비', d: '계절이 끝나기 전에 이번 계절 몫의 빚을 갚자.', p: S => [C(S, 'settled') || (S.paid > 0 && due(S) === 0 ? 1 : 0), 1], gold: 80 },
   { n: '저장하는 계절', d: '가마솥이나 장독대, 교유기에서 여섯 개를 만들자.', p: S => [C(S, 'at_pot') + C(S, 'at_jar') + C(S, 'at_churn'), 6], gold: 100 },
   { n: '되살아나는 집', d: '농장 고치기에서 두 군데를 고치자.', p: S => [['well', 'house', 'barn1', 'stall', 'barn2', 'green'].filter(k => S.fix[k]).length, 2], gold: 150 },
   { n: '세 번 손이 간 것', d: '세 단계 넘게 거친 가공품을 열 개 만들자.', p: S => [C(S, 'deep'), 10], gold: 200 },
   { n: '선물 꾸러미', d: '포장대에서 꾸러미를 두 개 꾸리자.', p: S => [C(S, 'at_gift'), 2], gold: 300 },
+  { n: '축제의 손님', d: '계절마다 5일에 오는 축제 주문을 두 번 채우자.', p: S => [C(S, 'fest'), 2], gold: 250 },
+  { n: '북적이는 목장', d: '닭, 염소, 양, 돼지, 벌통을 모두 들이자.', p: S => [new Set(S.an.map(a => a.k)).size, 5], gold: 300 },
+  { n: '스물다섯 가지 솜씨', d: '서로 다른 물건을 스물다섯 가지 만들어 보자.', p: S => [kinds(S, 'm_'), 25], gold: 350 },
+  { n: '손때 묻은 작업대', d: '작업대 하나를 3단계까지 손보자.', p: S => [Math.max(...Object.values(S.st)), 3], gold: 400 },
+  { n: '마을이 고마워하는 집', d: '마을 부탁을 두 번 들어주자. 기한은 없다.', p: S => [C(S, 'wish'), 2], gold: 450 },
+  { n: '네 계절의 밭', d: '열네 가지 작물을 모두 거두어 보자.', p: S => [kinds(S, 'h_'), 14], gold: 450 },
+  { n: '겨울에도 푸른 곳', d: '온실을 짓자.', p: S => [S.fix.green ? 1 : 0, 1], gold: 500 },
   { n: '다시, 우리 집', d: '남은 빚을 모두 갚자.', p: S => [Math.max(0, DEBT * MODES[S.mode].debt - S.debt), DEBT * MODES[S.mode].debt], gold: 500 },
 ];
 for (const c of CHAPTERS) c.ok = S => { const [a, b] = c.p(S); return a >= b; };
@@ -282,18 +296,20 @@ const ACT = {
       if (--p.hp > 0) return yes({ fx: 'hit' }); const o = p.ob; p.ob = null; tally(S, 'clear'); if (o === 'stump') add(S, 'log', 2); if (o === 'rock') add(S, 'stone', 2); return yes({ fx: 'clear', item: o === 'stump' ? 'log' : o === 'rock' ? 'stone' : null, n: 2 });
     }
     if (p.weed) { p.weed = 0; return yes({ fx: 'weed' }); }
-    if (ripe(p)) { const c = p.c, K = CROPS[c], n = yieldOf(S, c); add(S, c, n); tally(S, 'h_' + c, n); tally(S, 'harvest', n); p.h++; if (K.re && p.h < 3) p.g = K.t - K.re; else { p.c = null; p.g = p.h = 0; } return yes({ fx: 'harvest', item: c, n }); }
-    return no(p.c ? (p.w > 0 ? '아직 자라는 중이에요' : '목말라해요. 물을 주세요') : '빈 밭이에요. 씨앗을 심어 보세요');
+    if (ripe(p)) { const c = p.c, K = CROPS[c], n = p.f ? Math.max(1, Math.round(K.y * (S.fix.green ? 1 : p.f))) : yieldOf(S, c); add(S, c, n); tally(S, 'h_' + c, n); tally(S, 'harvest', n); p.h++; if (K.re && p.h < 3) p.g = K.t - K.re; else { p.c = null; p.g = p.h = 0; } return yes({ fx: 'harvest', item: c, n }); }
+    return no(p.c ? (p.w > 0 ? `앞으로 ${Math.ceil(CROPS[p.c].t - p.g)}번 더 자고 나면 거둘 수 있어요` : '목말라해요. 물을 주세요') : '빈 밭이에요. 씨앗을 심어 보세요');
   },
-  water(S, i) { const p = S.plots[i]; if (p.ob) return no('먼저 치워야 해요'); if (p.w > 45) return no('이미 촉촉해요'); p.w = 60; return yes({ fx: 'water' }); },
-  plant(S, i, c) { const p = S.plots[i], K = CROPS[c]; if (p.ob) return no('먼저 치워야 해요'); if (p.weed) { p.weed = 0; return yes({ fx: 'weed' }); } if (p.c) return no('이미 자라고 있어요'); if (S.gold < K.seed) return no('씨앗 살 돈이 모자라요'); S.gold -= K.seed; p.c = c; p.g = p.h = 0; return yes({ fx: 'plant' }); },
+  water(S, i) { const p = S.plots[i]; if (p.ob) return no('먼저 치워야 해요'); if (p.w > 0) return no('이미 촉촉해요'); p.w = S.fix.well ? 2 : 1; return yes({ fx: 'water' }); },
+  plant(S, i, c) { const p = S.plots[i], K = CROPS[c]; if (p.ob) return no('먼저 치워야 해요'); if (p.weed) { p.weed = 0; return yes({ fx: 'weed' }); } if (p.c) return no('이미 자라고 있어요'); if (S.gold < K.seed) return no('씨앗 살 돈이 모자라요'); S.gold -= K.seed; p.c = c; p.f = fit(S, c); p.g = p.h = 0; return yes({ fx: 'plant' }); },
   clear(S, i) { const p = S.plots[i]; if (!p.c) return no(''); p.c = null; p.g = p.h = 0; return yes(); },
-  tree(S, i) { const t = S.trees[i]; if (t.hp <= 0) return no('아직 덜 자랐어요'); t.hp -= S.fix.axe ? 2 : 1; if (t.hp > 0) return yes({ fx: 'hit' }); t.t = 75; add(S, 'log', 3); return yes({ fx: 'clear', item: 'log', n: 3 }); },
+  tree(S, i) { const t = S.trees[i]; if (t.hp <= 0) return no(`${t.t}일 뒤에 다시 자라요`); t.hp -= S.fix.axe ? 2 : 1; if (t.hp > 0) return yes({ fx: 'hit' }); t.t = 3; add(S, 'log', 3); return yes({ fx: 'clear', item: 'log', n: 3 }); },
   animal(S, id) {
     const a = S.an.find(a => a.id === id); if (!a) return no(''); const A = ANIMALS[a.k];
-    if (a.full) { a.full = 0; const n = A.out + (a.love >= 60 ? 1 : 0); add(S, A.g, n); return yes({ fx: 'harvest', item: A.g, n }); }
-    if (a.love >= 95) return no(`${a.n}${josa(a.n, '은', '는')} 아주 행복해요`); a.love = Math.min(100, a.love + 14); return yes({ fx: 'love' });
+    if (a.full) { a.full = 0; const n = A.out + (a.love >= 60 ? 1 : 0); if (!a.pet) { a.pet = 1; a.love = Math.min(100, a.love + 12); } add(S, A.g, n); return yes({ fx: 'harvest', item: A.g, n }); }
+    if (a.pet) return no(`${a.n}${josa(a.n, '은', '는')} 오늘 벌써 쓰다듬었어요`); a.pet = 1; a.love = Math.min(100, a.love + 12); return yes({ fx: 'love' });
   },
+  // 한 번에 모두 거두고 쓰다듬기
+  tend(S) { const got = {}; let n = 0; for (const a of S.an) if (a.full || !a.pet) { const r = ACT.animal(S, a.id); n++; if (r.item) got[r.item] = (got[r.item] || 0) + r.n; } return n ? yes({ got }) : no('오늘은 다 돌봤어요'); },
   buyAnimal(S, k) { const c = anCost(S, k), A = ANIMALS[k], m = S.an.filter(a => a.k === k); if (m.length >= 3) return no('같은 동물은 셋까지예요'); if (S.an.length >= stalls(S)) return no('헛간에 자리가 없어요'); if (S.gold < c) return no('돈이 모자라요'); S.gold -= c; const n = A.names.find(n => !m.some(a => a.n === n)); S.an.push({ id: S.id++, k, n, t: 0, love: 40, fed: 0, full: 0 }); return yes({ t: `${n}${josa(n, '이', '가')} 새 식구가 됐어요` }); },
   station(S, k) {
     if (!S.st[k]) { const c = STATIONS[k].cost; if (S.gold < c) return no('돈이 모자라요'); S.gold -= c; S.st[k] = 1; return yes({ t: `${STATIONS[k].n}${josa(STATIONS[k].n, '을', '를')} 들였어요` }); }
@@ -305,23 +321,30 @@ const ACT = {
   accept(S, id) { const o = S.board.find(o => o.id === id); if (!o) return no('이미 떼어 간 주문이에요'); if (S.pr.length >= slots(S)) return no(`약속은 ${slots(S)}개까지예요`); S.board.splice(S.board.indexOf(o), 1); o.dl = S.t + o.dur; S.pr.push(o); return yes(); },
   drop(S, id) { const o = S.pr.find(o => o.id === id); if (!o) return no(''); S.pr.splice(S.pr.indexOf(o), 1); S.rep = Math.max(0, S.rep - 3); S.streak = 0; return yes(); },
   deliver(S, id) {
-    const f = S.fest && S.fest.id === id, o = f ? S.fest : S.pr.find(o => o.id === id); if (!o) return no('없는 주문이에요'); if (!canDeliver(S, o)) return no('물건이 모자라요'); let top = 0, cnt = 0;
+    const f = S.fest && S.fest.id === id, w = S.wish && S.wish.id === id, o = f ? S.fest : w ? S.wish : S.pr.find(o => o.id === id); if (!o) return no('없는 주문이에요'); if (!canDeliver(S, o)) return no('물건이 모자라요'); let top = 0, cnt = 0;
     for (const i of o.it) { const a = use(S, i.b, i.n, false, i.q); if (a) { top += Math.max(0, a - i.q); cnt++; } }
-    S.streak++; const tip = Math.round(o.pay * (cnt ? top / cnt * .15 : 0)), bonus = Math.round(o.pay * Math.min(.2, (S.streak - 1) * .02)), g = o.pay + tip + bonus; income(S, g); S.rep = Math.min(100, S.rep + o.rep); S.sdone = (S.sdone || 0) + 1; tally(S, 'done'); if (f) { S.fest = null; tally(S, 'fest'); } else S.pr.splice(S.pr.indexOf(o), 1); return yes({ gold: g, tip, bonus });
+    S.streak++; const tip = Math.round(o.pay * (cnt ? top / cnt * .15 : 0)), bonus = Math.round(o.pay * Math.min(.2, (S.streak - 1) * .02)), g = o.pay + tip + bonus; income(S, g); S.rep = Math.min(100, S.rep + o.rep); S.sdone = (S.sdone || 0) + 1; tally(S, 'done'); if (f) { S.fest = null; tally(S, 'fest'); } else if (w) { S.wish = null; tally(S, 'wish'); if (o.deco) { S.deco = (S.deco || []).concat(o.deco); return yes({ gold: g, tip, bonus, deco: o.deco }); } } else S.pr.splice(S.pr.indexOf(o), 1); return yes({ gold: g, tip, bonus });
   },
   repay(S, n) { n = Math.min(n, S.gold, S.debt); if (n <= 0) return no('갚을 돈이 없어요'); S.gold -= n; S.debt -= n; S.paid += n; checkDebt(S); return yes({ n }); },
-  // score: 미니게임 점수 0~100. quick: 손에 익은 물건을 빠르게(별 둘)
+  // score: 미니게임 점수 0~100. quick: 손놀림 없이 만들기(네 번 만들면 별 둘, 열 번이면 별 셋)
   craft(S, b, n, score, best, quick) {
-    const R = RECIPES[b]; if (!S.st[R.at]) return no('작업대가 없어요'); if (quick && !skilled(S, b)) return no('아직 손에 익지 않았어요'); if (R.at === 'jar' && S.jars.length >= 1 + S.st.jar * 2) return no('빈 장독이 없어요'); if (n < 1 || n > maxMake(S, b)) return no('재료가 모자라요');
+    const R = RECIPES[b]; if (!S.st[R.at]) return no('작업대가 없어요'); if (R.at === 'jar' && S.jars.length >= 1 + S.st.jar * 2) return no('빈 장독이 없어요'); if (n < 1 || n > maxMake(S, b)) return no('재료가 모자라요');
     let s = 0, c = 0; for (const i in R.in) { const a = use(S, i, R.in[i] * n, best); if (a) { s += a; c++; } }
-    const bonus = c ? Math.round((s / c - 1) * 6) : 0, sc = quick ? 60 : Math.min(100, score + bonus + (S.st[R.at] - 1) * 3), q = sc >= 82 ? 3 : sc >= 50 ? 2 : 1, m = n * R.out, k = graded(b) ? b + ':' + q : b;
-    if (!quick && q >= 2) S.skill[b] = (S.skill[b] || 0) + 1; tally(S, 'make', m); tally(S, 'm_' + b, m); tally(S, 'at_' + R.at, m); if (tier[b] >= 3) tally(S, 'deep', m); if (q === 3 && graded(b)) tally(S, 'star3', m);
-    if (R.wait) S.jars.push({ id: S.id++, b, k, n: m, t: R.wait, T: R.wait }); else add(S, k, m); return yes({ q: graded(b) ? q : 0, n: m, score: sc, bonus, learned: !quick && S.skill[b] === 5 && q >= 2 });
+    const bonus = c ? Math.round((s / c - 1) * 6) : 0, sc = quick ? (master(S, b) ? 85 : skilled(S, b) ? 60 : 30) : Math.min(100, score + bonus + (S.st[R.at] - 1) * 3), q = sc >= 82 ? 3 : sc >= 50 ? 2 : 1, m = n * R.out, k = graded(b) ? b + ':' + q : b;
+    S.skill[b] = (S.skill[b] || 0) + 1; if (graded(b)) S.best = { ...S.best, [b]: Math.max(q, (S.best || {})[b] || 0) }; tally(S, 'make', m); tally(S, 'm_' + b, m); tally(S, 'at_' + R.at, m); if (tier[b] >= 3) tally(S, 'deep', m); if (q === 3 && graded(b)) tally(S, 'star3', m);
+    if (R.wait) S.jars.push({ id: S.id++, b, k, n: m, t: R.wait, T: R.wait }); else add(S, k, m); return yes({ q: graded(b) ? q : 0, n: m, score: sc, bonus, learned: S.skill[b] === 4 ? 2 : S.skill[b] === 10 ? 3 : 0 });
   },
   unjar(S, id) { const j = S.jars.find(j => j.id === id); if (!j || j.t > 0) return no('아직 익는 중이에요'); S.jars.splice(S.jars.indexOf(j), 1); add(S, j.k, j.n); return yes({ item: j.b, n: j.n }); },
 };
-const act = (S, k, ...a) => ACT[k](S, ...a);
+const act = (S, k, ...a) => { const r = ACT[k](S, ...a); if (r.ok) check(S); return r; };
+// 시계가 있던 판(v2)을 날짜로 세는 판으로 옮긴다
+function convert(o) {
+  if (o.v !== 2) return o; const S = JSON.parse(JSON.stringify(o)), K = 180, s = Math.floor(o.t / K / 5), q = o.t / K / 5 - s, old = { wheat: 40, turnip: 35, potato: 50, berry: 65, herb: 45, tomato: 65, corn: 70, pepper: 60, sunflower: 70, soy: 55, pumpkin: 95, grape: 80, beet: 55, cabbage: 65 };
+  S.v = 3; S.t = s * SDAYS + Math.min(SDAYS - 1, Math.floor(q * SDAYS)); S.wx = S.wx2 = s % 4 === 3 ? 'snow' : 'sun'; S.crow = null; S.board = []; S.pr = []; S.fest = null; S.ev = []; S.report = null; for (const b in S.skill) if (S.skill[b] >= 5) S.skill[b] = 4;
+  for (const p of S.plots) { if (p.c) p.g = Math.floor(Math.min(1, p.g / old[p.c]) * CROPS[p.c].t); p.w = p.w > 0 ? 1 : 0; } for (const t of S.trees) t.t = t.hp > 0 ? 0 : 2; for (const a of S.an) { a.t = 0; a.pet = 0; } for (const j of S.jars) { j.T = RECIPES[j.b].wait; j.t = j.t > 0 ? 1 : 0; }
+  for (let i = 0; i < 3; i++) post(S); delete S.nextOrder; delete S.nextCrow; delete S.nextWeed; return S;
+}
 
-const Game = { DAY, SDAYS, SEASONS, PLOTS, CROPS, ANIMALS, GOODS, BASIC, STATIONS, RECIPES, FIX, CLIENTS, MODES, DEBT, PAY, QM, WEATHER, ITEMS, CHAPTERS, tier, create, act, tick, day, season, sday, seasonNo, seasonLeft, due, has, count, slots, stalls, batch, fit, yieldOf, ripe, price, upCost, anCost, skilled, rank, maxMake, canMakeEver, lead, canDeliver, graded, name, split, josa, lackOf };
+const Game = { SDAYS, SEASONS, PLOTS, CROPS, ANIMALS, GOODS, BASIC, STATIONS, RECIPES, FIX, CLIENTS, MODES, DEBT, PAY, QM, WEATHER, ITEMS, CHAPTERS, tier, create, act, sleep, convert, day, season, sday, seasonNo, seasonLeft, due, has, count, slots, stalls, batch, fit, yieldOf, ripe, price, upCost, anCost, skilled, master, kinds, DECO, rank, maxMake, canMakeEver, lead, canDeliver, graded, name, split, josa, lackOf };
 if (typeof module !== 'undefined') module.exports = Game; else root.Game = Game;
 })(typeof window !== 'undefined' ? window : globalThis);

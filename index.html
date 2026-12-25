@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>스물네 날의 공방</title>
-<meta name="claude:search" content="스물네 날의 공방은 한국어 도트 그래픽 농장 경영 웹게임이다. 하루 다섯 번의 행동력으로 작물을 기르고, 동물을 돌보고, 빵과 치즈와 케이크를 만들어 마을 사람들의 의뢰를 기한 안에 납품한다. 24일 동안 네 번의 월세를 내면 이기는 턴제 농사, 제작, 의뢰 게임. Pixel art farming and crafting management game, turn-based, similar in mood to Stardew Valley.">
+<title>할머니네 농장</title>
+<meta name="claude:search" content="할머니네 농장은 한국어 도트 그래픽 농장 웹게임이다. 버려진 가족 농장을 손으로 되살리며 작물 14가지를 기르고, 동물을 돌보고, 맷돌과 화덕과 장독대 같은 작업대에서 짧은 손놀림 게임으로 가공품을 만든다. 밀을 밀가루로, 반죽으로, 빵으로 이어 만드는 여러 단계 제작, 재료 잡화점, 시간 제한이 있는 마을 주문, 계절마다 갚는 농장 빚이 있다. 행동력도 정해진 끝도 없다. Pixel art farming and multi-step crafting game with hands-on mini-games, timed orders, seasons and a farm debt; endless play.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <link rel="stylesheet" href="style.css">
@@ -14,26 +14,27 @@
   <div id="strip" aria-label="맡은 약속"></div>
   <div id="guide"></div>
   <main>
-    <section id="farm" aria-label="밭">
-      <div id="view"><canvas id="cv"></canvas><div id="plots"></div></div>
-      <div id="tools"></div>
-      <div id="info"></div>
-      <div id="news"></div>
-      <div class="line"></div>
+    <section id="farm" aria-label="농장">
+      <div id="view"><canvas id="cv" tabindex="0" role="application" aria-label="밭과 나무. 화살표로 고르고 스페이스로 일해요"></canvas><div id="paused" hidden></div></div>
+      <div id="dock">
+        <p id="hint" aria-live="polite"></p>
+        <div id="tools"></div>
+        <div id="seeds" hidden></div>
+      </div>
     </section>
-    <section id="side">
+    <section id="side" aria-label="일기장">
       <nav id="tabs"></nav>
       <div id="panel"></div>
     </section>
   </main>
 </div>
-<div id="title"><h1>스물네 날의 공방</h1><canvas id="tcv"></canvas><div id="tbox"></div></div>
-<div id="night" aria-hidden="true"></div>
+<div id="title"><h1>할머니네 농장</h1><canvas id="tcv"></canvas><div id="tbox"></div></div>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="engine.js"></script>
 <script src="sprites.js"></script>
 <script src="scene.js"></script>
+<script src="mini.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

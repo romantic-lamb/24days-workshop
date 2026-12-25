@@ -1,242 +1,226 @@
-// 화면과 입력. 규칙은 engine.js, 그림은 sprites.js, 풍경은 scene.js
+// 화면과 입력. 규칙은 engine.js, 그림은 sprites.js, 풍경은 scene.js, 손놀림 게임은 mini.js
 (function () {
 'use strict';
-const G = Game, $ = id => document.getElementById(id), { img } = Pix, J = G.josa, KEY = 'gongbang24';
-let S = null, undo = [], tab = 'farm', tool = 'harvest', seed = 'wheat', sel = null, armed = null, herb = false, busy = false, tip = true, mute = false, snaps = {}, rewound = false, dlgKind = null, ac = null;
-const view = new Scene($('cv')), poster = new Scene($('tcv'), 620);
+const G = Game, $ = id => document.getElementById(id), { img } = Pix, J = G.josa, KEY = 'farmhouse2';
+let S = null, U = { tab: 'farm', tool: 'hand', seed: 'wheat', st: 'mill', town: 'buy', book: 'story', dex: 'bread', mute: false, best: false }, paused = false, fast = false, dlgKind = null, dlgAt = 0, mini = null, ac = null, opener = null, pressed = false, cur = null, hint = '';
+const view = new Scene($('cv')), poster = new Scene($('tcv'));
 const small = matchMedia('(max-width: 899px)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
-const TOOLS = [['harvest', '수확', 'sickle'], ['water', '물', 'can'], ['plant', '심기', 'seed'], ['cover', '덮개', 'tarp'], ['look', '살피기', 'eye']];
-const TABS = [['farm', '밭', 'field'], ['req', '의뢰', 'note'], ['craft', '공방', 'hammer'], ['pet', '동물', 'hen0'], ['shop', '상점', 'shop']];
-const need = c => c.it.map(i => `${G.name(i.b)} ${i.q}개`).join(', ');
+const TABS = [['farm', '밭', 'field'], ['order', '주문', 'note'], ['work', '작업장', 'hammer'], ['barn', '목장', 'hen0'], ['town', '장터', 'shop'], ['book', '일기', 'book']];
+const TOOLS = [['hand', '손', 'hand'], ['water', '물', 'can'], ['plant', '씨앗', 'seed']];
+const stIcon = k => k === 'dough' ? 'doughst' : k;
 const btn = (a, t, cls = '', off = false, extra = '') => `<button class="btn ${cls}" data-a="${a}" ${off ? 'aria-disabled="true"' : ''} ${extra}>${t}</button>`;
-const left = c => { const n = c.due - S.day; return n <= 0 ? '오늘까지' : n === 1 ? '내일까지' : `${n}일 남음`; };
-const inDays = n => n <= 0 ? '오늘' : n === 1 ? '내일' : `${n}일 뒤`;
-// 창고 물건을 기한이 급한 약속부터 나눠 준다. 같은 물건을 두 약속에 겹쳐 세지 않기 위한 표시용 계산
-let AL = new Map(), rest = null;
+const clock = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const until = t => `<span data-dl="${t}">${clock(t - S.t)}</span>`, dur = s => s >= 60 ? `${Math.floor(s / 60)}분${s % 60 ? ` ${Math.round(s % 60)}초` : ''}` : `${Math.round(s)}초`;
+const stars = q => q ? `<span role="img" aria-label="별 ${q}개">${[1, 2, 3].map(i => img(i <= q ? 'star' : 'star0', 1)).join('')}</span>` : '';
+const nm = (b, a, c) => G.name(b) + J(G.name(b), a, c);
+
+// 창고 물건을 급한 약속부터 나눠 준다. 두 약속이 같은 물건을 겹쳐 세지 않게 하는 표시용 계산
+let AL = new Map(), free = {};
 function allot() {
-  AL = new Map(); let st = { ...S };
-  for (const c of [...S.pr].sort((a, b) => a.due - b.due).concat(S.fest || [])) { const p = G.plan(st, c.it); AL.set(c.id, { st, p, ready: G.canDeliver(st, c) }); st = { ...st, inv: p.stock }; }
-  rest = st;
+  AL = new Map(); const inv = { ...S.inv };
+  for (const o of [...S.pr].sort((a, b) => a.dl - b.dl).concat(S.fest || [])) AL.set(o.id, o.it.map(i => { let n = 0; for (const k of G.graded(i.b) ? [1, 2, 3].filter(q => q >= i.q).map(q => i.b + ':' + q) : [i.b]) { const t = Math.min(i.n - n, inv[k] || 0); if (t) { inv[k] -= t; n += t; } } return n; }));
+  free = inv;
 }
-const stock = c => AL.has(c.id) ? AL.get(c.id).st : rest, ready = c => AL.has(c.id) ? AL.get(c.id).ready : G.canDeliver(rest, c);
-function spare() { const T = { inv: { ...S.inv }, mk: { ...S.mk } }; let v = 0; for (const k in T.inv) { const { b, g } = G.split(k); if (G.reserved(S, b) && g !== 0) continue; while (T.inv[k]-- > 0) { v += G.price(T, k); T.mk[b] = Math.max(.4, (T.mk[b] ?? 1) - .07); } } return v; }
+const ready = o => AL.has(o.id) && o.it.every((i, x) => AL.get(o.id)[x] >= i.n);
 
 // ---------- 저장 ----------
-const pack = () => ({ S, snaps, rewound, tip, mute, tab });
-function store() { try { localStorage.setItem(KEY, JSON.stringify(pack())); } catch (e) { /* 저장소가 막힌 환경 */ } }
-function unpack(d) { if (!d) return; if (d.S && d.S.v === 1) { S = d.S; snaps = d.snaps || {}; rewound = !!d.rewound; tab = d.tab || 'farm'; } tip = d.tip !== false; mute = !!d.mute; }
+const pack = () => ({ S, U });
+function store() { if (S) try { localStorage.setItem(KEY, JSON.stringify(pack())); } catch (e) { /* 저장소가 막힌 환경 */ } }
+function unpack(d) { if (!d || !d.S || d.S.v !== 2) return; S = d.S; Object.assign(U, d.U); }
 function load(hot) { unpack(hot); if (!S) try { unpack(JSON.parse(localStorage.getItem(KEY))); } catch (e) { /* 없거나 깨짐 */ } }
+const oldSave = () => { try { return !!localStorage.getItem('gongbang24'); } catch (e) { return false; } };
 
-// ---------- 소리 ----------
-const NOTES = { tap: [[520, .05]], bad: [[190, .12]], grow: [[440, .05], [660, .07]], water: [[700, .04], [560, .06]], coin: [[880, .06], [1175, .12]], win: [[523, .09], [659, .09], [784, .09], [1047, .2]], lose: [[330, .14], [262, .14], [196, .25]], push: [[300, .05], [340, .05], [300, .05]], night: [[392, .12], [330, .12], [262, .2]] };
+// ---------- 소리와 알림 ----------
+const NOTES = { tap: [[520, .05]], bad: [[190, .12]], grow: [[440, .05], [660, .07]], water: [[700, .04], [560, .06]], hit: [[240, .05]], coin: [[880, .06], [1175, .12]], win: [[523, .09], [659, .09], [784, .09], [1047, .2]], lose: [[330, .14], [262, .14], [196, .25]] };
 function beep(k) {
-  if (mute) return; try {
+  if (U.mute) return; try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); let t = ac.currentTime;
     for (const [f, d] of NOTES[k]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.035, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); t += d * .85; }
   } catch (e) { /* 소리 없이 진행 */ }
 }
-function toast(t, cls = '', ic = '') { if (!t) return; const d = document.createElement('div'); d.className = cls; d.innerHTML = (ic ? img(ic, 1.5) : '') + `<span>${t}</span>`; const T = $('toast'); T.append(d); while (T.children.length > 2) T.firstChild.remove(); setTimeout(() => d.remove(), 2600); }
+function toast(t, cls = '', ic = '') { if (!t) return; const T = $('toast'); if ([...T.children].some(d => d.textContent === t)) return; const d = document.createElement('div'); d.className = cls; d.innerHTML = (ic && Pix.A[ic] ? img(ic, 1.5) : '') + `<span>${t}</span>`; T.append(d); while (T.children.length > 2) T.firstChild.remove(); setTimeout(() => d.remove(), 2800); }
 
-// ---------- 조각 ----------
-function wantHTML(c) { const st = stock(c); return `<div class="want">${c.it.map(i => { const h = G.has(st, i.b, i.g), ok = h >= i.q; return `<span class="${ok ? 'ok' : ''}">${img(i.b)}<b>${G.name(i.b)}</b>${G.isCraft(i.b) && i.g > 1 ? ` ${G.GRADE[i.g]} 이상` : ''} ${Math.min(h, i.q)}/${i.q}</span>`; }).join('')}</div>`; }
-function planHTML(c) {
-  if (ready(c)) return '<p class="good"><b>지금 바로 줄 수 있어요</b></p>';
-  const p = G.plan(stock(c), c.it), late = p.days > c.due - S.day, raw = Object.entries(p.raw).map(([b, n]) => `${G.name(b)} ${n}`).join(', ');
-  return `${G.canDeliver(S, c) ? '<p class="bad">줄 수는 있지만, 그러면 더 급한 약속의 몫이 모자라요</p>' : ''}${p.need.length ? `<p class="bad">먼저 필요한 것: ${p.need.join(', ')}</p>` : ''}<p>${raw ? `더 모을 재료: ${raw}` : '재료는 다 있어요. 만들기만 하면 돼요'}</p>${p.days ? `<p class="${late ? 'bad' : ''}">아무리 빨라도 ${p.days}일${late ? ', 기한을 넘겨요' : ''}${p.raw.truffle ? '. 송로는 운에 달려서 더 걸릴 수 있어요' : ''}</p>` : ''}`;
+// ---------- 주문 ----------
+function wants(o) {
+  const got = AL.get(o.id); return `<div class="want">${o.it.map((i, x) => { const h = got ? got[x] : Math.min(i.n, G.graded(i.b) ? [1, 2, 3].filter(q => q >= i.q).reduce((a, q) => a + (free[i.b + ':' + q] || 0), 0) : free[i.b] || 0), t = `${img(i.b)}<span><b>${G.name(i.b)}</b> ${h}/${i.n}${i.q > 1 ? ` ${stars(i.q)} 이상` : ''}</span>`; return G.RECIPES[i.b] ? `<button class="${h >= i.n ? 'ok' : ''}" data-a="recipe ${i.b}" aria-label="${G.name(i.b)} ${i.n}개 만드는 법">${t}</button>` : `<span class="w ${h >= i.n ? 'ok' : ''}">${t}</span>`; }).join('')}</div>`;
 }
-function cardHTML(c, mine) {
-  if (c.fest) return `<article class="box card fest"><div class="top"><span class="face">${img('fest', 2)}</span><div><h3>${mine ? '축제 주문' : '이 주문 고르기'}</h3><p class="mini">24일까지. 못 채워도 벌은 없어요</p></div><span class="pay">${img('coin', 1.5)}${c.pay}</span></div>${wantHTML(c)}${planHTML(c)}<div class="foot"><span></span>${mine ? btn('deliver ' + c.id, '납품하기', 'red', !G.canDeliver(S, c)) : btn('choose ' + c.id, '맡기', 'red')}</div></article>`;
-  const K = G.CLIENTS[c.cl], v = Math.min(3, S.vis[c.cl] || 0), n = c.due - S.day;
-  return `<article class="box card ${mine ? 'mine' : ''}"><div class="top"><span class="face">${img(c.cl, 2)}</span><div><h3>${K.n}</h3><span class="tag ${c.tier}">${G.TIER[c.tier]}</span> <span class="${n <= 1 ? 'bad' : ''}">${c.due}일까지 (${n <= 0 ? '오늘' : n === 1 ? '내일' : n + '일 남음'})</span></div><span class="pay">${img('coin', 1.5)}${c.pay}</span></div>
-  ${wantHTML(c)}${planHTML(c)}<p class="mini">${K.loss ? `못 지키면 신용 -${K.loss}` : '못 지켜도 신용은 그대로'}${v < 3 ? `. 단골 ${v}/3: ${K.perk}` : '. 단골이에요'}</p>
-  <div class="foot">${mine ? btn('extend ' + c.id, `이틀 미루기 (${Math.round(c.pay * .7)}전으로)`, 'plain', !!c.ext || c.due >= G.LAST) + btn('deliver ' + c.id, '납품하기', 'red', !G.canDeliver(S, c)) : `<span class="mini">${c.exp > S.day ? '내일까지 붙어 있어요' : '오늘 지나면 사라져요'}</span>` + btn('accept ' + c.id, '약속하기', '', S.pr.length >= G.slots(S))}</div></article>`;
+const barOf = (a, b) => `<div class="bar"><i data-bar="${a},${b}" style="width:${Math.max(0, Math.min(100, (S.t - a) / (b - a) * 100))}%"></i></div>`;
+function orderCard(o, mine) {
+  if (o.fest) return `<article class="box card fest"><div class="row"><span class="face">${img('fest', 2)}</span><div><h3>${G.SEASONS[G.season(S)]} 축제 주문</h3><p>계절이 끝날 때까지 ${until(o.exp)}. 못 채워도 벌은 없어요</p></div><span class="pay">${img('coin', 1.5)}${o.pay}</span></div>${wants(o)}<div class="foot"><span class="mini">평판 +${o.rep}</span>${btn('deliver ' + o.id, '납품하기', 'red', !G.canDeliver(S, o))}</div></article>`;
+  const K = G.CLIENTS[o.cl], can = G.canDeliver(S, o), full = S.pr.length >= G.slots(S);
+  return `<article class="box card ${mine ? 'mine' : ''}"><div class="row"><span class="face">${img(o.cl, 2)}</span><div><h3>${K.n} ${o.rush ? '<span class="tag rush">급해요</span>' : ''}</h3><p>${mine ? `남은 시간 <b>${until(o.dl)}</b>` : `맡으면 ${dur(Math.round(o.dur / 5) * 5)} 안에`}</p></div><span class="pay">${img('coin', 1.5)}${o.pay}</span></div>
+  ${mine ? '' : `<p class="mini">${K.say[o.say]}</p>`}${wants(o)}${mine && can && !ready(o) ? '<p class="bad">줄 수는 있지만 더 급한 약속의 몫이에요</p>' : ''}
+  <div class="foot">${mine ? btn('drop ' + o.id, '포기 (평판 -3)', 'plain') + btn('deliver ' + o.id, '납품하기', 'red', !can) : `<span class="mini">${until(o.exp)} 뒤 사라져요. 평판 +${o.rep}</span>` + btn('accept ' + o.id, full ? '약속이 꽉 찼어요' : '맡기', '', full)}</div></article>`;
 }
-const risk = p => { const w = S.wx[S.day]; if (!p.c || p.cov) return ''; if (w === 'storm' && G.CROPS[p.c].weak) return 'storm'; if (w === 'frost' && p.c !== 'turnip' && (p.c === 'berry' || !G.ripe(p))) return 'frost'; return ''; };
+const P = {};
+P.order = () => `<div class="row"><div><h2>주문 게시판</h2><p>평판 ${S.rep}. ${G.rank(S)}등급 마을 농장${S.streak > 1 ? `. ${S.streak}번 연속 납품해서 +${Math.min(20, S.streak * 2)}%` : ''}</p></div></div>
+  ${S.fest ? orderCard(S.fest, true) : ''}
+  ${S.pr.length ? `<h3>맡은 약속 ${S.pr.length}/${G.slots(S)}</h3>` + [...S.pr].sort((a, b) => a.dl - b.dl).map(o => orderCard(o, true)).join('') : ''}
+  <h3>새로 붙은 주문</h3>${S.board.length ? S.board.map(o => orderCard(o)).join('') : '<p>지금은 비어 있어요. 조금 기다리면 새 주문이 붙어요.</p>'}`;
+
+// ---------- 작업장 ----------
+function lacks(b, n = 1) { const out = []; for (const i in G.RECIPES[b].in) { const m = G.RECIPES[b].in[i] * n - G.count(S, i); if (m > 0) out.push([i, m]); } return out; }
+function ingr(i, need) {
+  const h = G.count(S, i), ok = h >= need, t = `${img(i, 1.5)}<span>${G.name(i)} ${h}/${need}</span>`;
+  const go = G.GOODS[i] && !G.RECIPES[i] ? ['goods ' + i, '사러 가기'] : G.RECIPES[i] ? ['recipe ' + i, '만드는 법'] : null; return go ? `<button class="${ok ? 'ok' : ''}" data-a="${go[0]}" aria-label="${G.name(i)} ${h}/${need} ${go[1]}">${t}</button>` : `<span class="w ${ok ? 'ok' : ''}">${t}</span>`;
+}
+function recipeCard(b) {
+  const R = G.RECIPES[b], m = G.maxMake(S, b), L = lacks(b), shop = L.filter(([i]) => G.GOODS[i]), cost = shop.reduce((a, [i, n]) => a + G.GOODS[i][1] * n, 0), sk = S.skill[b] || 0, full = R.at === 'jar' && S.jars.length >= 1 + S.st.jar * 2;
+  return `<article class="box card" id="r-${b}"><div class="row">${img(b, 2.5)}<div><h3>${G.name(b)}${R.out > 1 ? ` x${R.out}` : ''}</h3><p class="mini">창고 ${G.count(S, b)}개. ${G.graded(b) ? `별 둘이면 ${G.price(S, b + ':2')}전` : `${G.price(S, b)}전`}${R.wait ? `. ${dur(R.wait)} 익혀요` : ''}</p></div>${S.hot === b ? '<span class="tag hot">오늘 비싸요</span>' : ''}</div>
+  <div class="want">${Object.entries(R.in).map(([i, n]) => ingr(i, n)).join('')}</div>
+  <div class="foot">${shop.length ? btn('fill ' + b, `모자란 ${shop.map(([i]) => G.name(i)).join(', ')} 사기 ${cost}전`, 'plain', S.gold < cost) : `<span class="mini">${sk >= 5 ? '손에 익었어요' : G.graded(b) ? `손에 익기까지 ${sk}/5` : ''}</span>`}${btn('make ' + b, full ? '빈 장독이 없어요' : m ? `만들기 (${m}번까지)` : '재료가 모자라요', '', !m || full)}</div></article>`;
+}
+P.work = () => {
+  const k = U.st, D = G.STATIONS[k], lv = S.st[k] || 0, u = lv && lv < 3 ? G.upCost(S, k) : null;
+  return `<h2>작업장</h2><div class="sts">${Object.keys(G.STATIONS).map(s => `<button data-a="st ${s}" aria-pressed="${s === k}" class="${S.st[s] ? '' : 'off'}">${img(stIcon(s), 1.5)}<small>${{ loom: '베틀' }[s] || G.STATIONS[s].n}</small></button>`).join('')}</div>
+  <div class="box card ${lv ? '' : 'lock'}"><div class="row">${img(stIcon(k), 3)}<div><h3>${D.n}${lv ? ` ${lv}단계` : ''}</h3><p>${D.d}</p><p class="mini">${lv ? `한 번에 ${G.batch(S, k)}번 몫까지` : '아직 없는 작업대예요'}</p></div></div>
+  ${!lv ? `<div class="foot"><span></span>${btn('station ' + k, `들이기 ${D.cost}전`, 'red', S.gold < D.cost)}</div>` : u ? `<div class="foot"><span class="mini">손보기: ${needs(u.need)}</span>${btn('station ' + k, `손보기 ${u.cost}전`, 'plain', S.gold < u.cost || G.lackOf(S, u.need).length > 0)}</div>` : ''}</div>
+  ${k === 'jar' && S.jars.length ? `<h3>익는 중 ${S.jars.length}/${1 + S.st.jar * 2}</h3><div class="grid">${S.jars.map(j => `<div class="box card">${img('jar', 2.5)}<h3>${G.name(j.b)} ${j.n}개</h3>${j.t > 0 ? `<p>${until(S.t + j.t)}</p>` : btn('unjar ' + j.id, '꺼내기', 'red')}</div>`).join('')}</div>` : ''}
+  ${Object.keys(G.RECIPES).filter(b => G.RECIPES[b].at === k).map(b => lv ? recipeCard(b) : `<div class="box card lock row">${img(b)}<div><b>${G.name(b)}</b><p class="mini">${Object.entries(G.RECIPES[b].in).map(([i, n]) => `${G.name(i)} ${n}`).join(', ')}</p></div></div>`).join('')}`;
+};
+const needs = n => Object.entries(n || {}).map(([i, c]) => `${G.name(i)} ${G.count(S, i)}/${c}`).join(', ');
+
+// ---------- 목장 ----------
+P.barn = () => `<div class="row"><div><h2>목장</h2><p>식구 ${S.an.length}/${G.stalls(S)}. 사료 ${S.inv.feed || 0}개</p></div>${btn('buy feed 5', `사료 5개 ${G.GOODS.feed[1] * 5}전`, 'plain', S.gold < G.GOODS.feed[1] * 5)}</div><p class="mini">사료는 배고플 때 알아서 먹어요. 맷돌로 밀 1개를 갈아 2개를 만들 수도 있어요.</p>
+  ${S.an.length ? `<div class="grid">${S.an.map(a => { const A = G.ANIMALS[a.k], rest = a.k === 'bee' && G.season(S) === 3; return `<div class="box card">${img(a.k + '0', 2)}<h3>${a.n}</h3><p class="mini">${a.full ? '다 됐어요!' : rest ? '겨울잠 자는 중' : a.cry ? '<span class="bad">배고파요</span>' : `${G.name(A.g)} 준비 중`}</p><div class="bar" style="width:100%"><i class="full" style="width:${Math.round(a.love / 5) * 5}%"></i></div>${a.full ? btn('animal ' + a.id, `${img(A.g, 1.5)}거두기`, 'red') : btn('animal ' + a.id, `${img('heart', 1)}쓰다듬기`, 'plain', a.love >= 95)}</div>`; }).join('')}</div>` : ''}
+  <h3>새 식구 들이기</h3><div class="grid">${Object.keys(G.ANIMALS).map(k => { const A = G.ANIMALS[k], c = G.anCost(S, k), n = S.an.filter(a => a.k === k).length, full = S.an.length >= G.stalls(S); return `<div class="box card">${img(k + '0', 2)}<h3>${A.n}</h3><p class="mini">${dur(A.t)}마다 ${G.name(A.g)} ${A.out}개</p>${btn('buyAnimal ' + k, n >= 3 ? '셋 다 있어요' : full ? '자리가 없어요' : `데려오기 ${c}전`, '', n >= 3 || full || S.gold < c)}</div>`; }).join('')}</div>`;
+
+// ---------- 장터 ----------
+const SUB = (cur, act, list) => `<div class="subs">${list.map(([k, n]) => `<button data-a="${act} ${k}" aria-pressed="${cur === k}">${n}</button>`).join('')}</div>`;
+P.town = () => {
+  let h = `<h2>장터</h2>${SUB(U.town, 'town', [['buy', '잡화점'], ['sell', '팔기'], ['fix', '농장 고치기']])}`;
+  if (U.town === 'buy') return h + `<p>집에서 만들 수 없는 재료를 팔아요. 설탕과 사료는 직접 만들면 더 싸요.</p><div class="grid">${Object.keys(G.GOODS).map(k => { const [n, c] = G.GOODS[k]; return `<div class="box card" id="g-${k}">${img(k, 2.5)}<h3>${n}</h3><p class="mini">창고 ${S.inv[k] || 0}개</p>${btn(`buy ${k} 1`, `1개 ${c}전`, '', S.gold < c)}${btn(`buy ${k} 5`, `5개 ${c * 5}전`, 'plain', S.gold < c * 5)}</div>`; }).join('')}</div>`;
+  if (U.town === 'fix') return h + `<p>통나무는 밭 위 나무에서, 돌은 바위에서 나와요. 판자는 목공대에서 켜요.</p>` + Object.keys(G.FIX).map(k => { const F = G.FIX[k], done = S.fix[k], wait = F.after && !S.fix[F.after], l = G.lackOf(S, F.need); return `<div class="box card ${done ? 'mine' : ''}"><div class="row">${img(k, 2.5)}<div><h3>${F.n}</h3><p>${F.d}</p>${done ? '' : F.need ? `<p class="mini">${needs(F.need)}</p>` : ''}</div></div>${done ? '<p class="good">다 고쳤어요</p>' : `<div class="foot"><span class="bad">${wait ? '먼저 헛간을 고쳐요' : l.length ? l.join(', ') + ' 모자라요' : ''}</span>${btn('fix ' + k, `${k === 'axe' || k === 'pick' ? '사기' : '고치기'} ${F.cost}전`, '', wait || l.length > 0 || S.gold < F.cost)}</div>`}</div>`; }).join('');
+  const L = Object.keys(S.inv).filter(k => { const b = G.split(k).b; return G.ITEMS[b].k !== 'shop' && b !== 'feed'; }).sort((a, b) => G.price(S, b) - G.price(S, a));
+  return h + `<p>같은 걸 계속 팔면 값이 떨어지고, 시간이 지나면 돌아와요.${S.hot ? ` 오늘은 <b>${nm(S.hot, '이', '가')}</b> 절반 더 비싸요.` : ''}</p>` + (L.length ? `<ul class="box card sell">${L.map(k => { const { b, q } = G.split(k), n = S.inv[k], f = free[k] || 0, m = S.mk[b] ?? 1; return `<li>${img(b)}<span class="nm"><b>${G.name(b)}</b> ${stars(q)}<br><span class="mini">${n}개${f < n ? `, 약속 몫 ${n - f}개` : ''}</span> <span class="${m < .8 ? 'bad' : ''}">${G.price(S, k)}전</span>${S.hot === b ? ' <span class="tag hot">인기</span>' : ''}</span>${btn('sell ' + k + ' 1', '1개', '', !f)}${btn('sell ' + k + ' 5', '5개', 'plain', f < 2)}</li>`; }).join('')}</ul>` : '<p>아직 팔 물건이 없어요.</p>');
+};
+
+// ---------- 일기 ----------
+function tree(b, n = 1, top) { const R = G.RECIPES[b]; const src = !R ? (G.CROPS[b] ? `${G.CROPS[b].s.map(s => G.SEASONS[s]).join(', ')} 작물` : G.GOODS[b] ? '잡화점' : b === 'log' ? '나무 베기' : G.BASIC[b] ? G.ANIMALS[Object.keys(G.ANIMALS).find(k => G.ANIMALS[k].g === b)]?.n || '' : '') : G.STATIONS[R.at].n; return `<li><span>${img(b, top ? 2 : 1.5)}<b>${G.name(b)}</b>${top ? '' : ` ${n}개`} <span class="mini">${src}</span></span>${R && !(G.GOODS[b] && !top) ? `<ul class="tree">${Object.entries(R.in).map(([i, c]) => tree(i, c)).join('')}</ul>` : ''}</li>`; }
+P.book = () => {
+  const due = G.due(S); let h = `<h2>일기장</h2>${SUB(U.book, 'book', [['story', '이야기'], ['dex', '만드는 법'], ['cal', '작물 달력']])}`;
+  if (U.book === 'dex') { const b = U.dex; return h + `<div class="box card"><ul class="tree">${tree(b, 1, true)}</ul><div class="foot"><span class="mini">${G.tier[b]}단계 가공품</span>${btn('recipe ' + b, '작업대로 가기')}</div></div><div class="dex">${Object.keys(G.RECIPES).sort((x, y) => G.tier[x] - G.tier[y]).map(k => `<button data-a="dex ${k}" aria-pressed="${k === b}" aria-label="${G.name(k)}" title="${G.name(k)}">${img(k)}</button>`).join('')}</div>`; }
+  if (U.book === 'cal') return h + `<p>제철이면 다 거두고, 옆 계절이면 4분의 3, 반대 계절이면 절반만 거둬요.</p><div class="box card"><table class="cal"><tr><th>작물</th>${G.SEASONS.map(s => `<th>${s}</th>`).join('')}<th>자라는 때</th></tr>${Object.keys(G.CROPS).map(c => { const C = G.CROPS[c]; return `<tr><td>${img(c, 1.5)} ${C.n}</td>${[0, 1, 2, 3].map(s => `<td class="c ${C.s.includes(s) ? 'on' : ''} ${s === G.season(S) ? 'now' : ''}">${C.s.includes(s) ? '제철' : ''}</td>`).join('')}<td>${dur(C.t)}${C.re ? ', 세 번' : ''}</td></tr>`; }).join('')}</table></div>`;
+  const c = G.CHAPTERS[S.ch];
+  return h + `${c ? `<div class="box card mine"><h3>${S.ch + 1}. ${c.n}</h3><p>${c.d}</p><div class="foot"><span>${Math.min(...c.p(S)).toLocaleString()}/${c.p(S)[1].toLocaleString()}</span><span>다 하면 ${c.gold}전</span></div></div>` : '<div class="box card mine"><h3>일기를 끝까지 채웠어요</h3><p>농장은 계속돼요. 하고 싶은 만큼 머물러요.</p></div>'}
+  <div class="box card"><div class="row">${img('house', 2.5)}<div><h3>농장 빚 ${S.debt.toLocaleString()}전</h3><p>${S.over ? '다 갚았어요. 이제 정말 우리 집이에요.' : due ? `이번 계절에 ${due.toLocaleString()}전을 갚아야 해요. 계절이 끝날 때 가진 돈에서 빠져나가고, 모자라면 이자 15%가 붙고 평판이 12 떨어져요.` : '이번 계절 몫은 다 갚았어요. 더 갚으면 빚이 빨리 끝나요.'}</p></div></div>${S.over ? '' : `<div class="foot">${btn('repay 100', '100전 갚기', 'plain', !S.gold)}${btn('repay 1000', '1,000전 갚기', 'plain', S.gold < 1000)}${due ? btn('repay ' + due, '이번 몫 다 갚기', 'red', S.gold < due) : ''}</div>`}</div>
+  <div class="box card"><h3>지난 이야기</h3><ul class="story">${G.CHAPTERS.slice(0, S.ch).map(c => `<li>${img('star', 1)}<span>${c.n}</span></li>`).join('') || '<li>아직 첫 장이에요.</li>'}</ul></div>
+  <div class="box card"><h3>기록</h3><p>거둔 작물 ${S.cnt.harvest || 0}, 만든 물건 ${S.cnt.make || 0}, 별 셋 ${S.cnt.star3 || 0}, 납품 ${S.cnt.done || 0}, 번 돈 ${(S.cnt.earn || 0).toLocaleString()}전</p></div>`;
+};
 
 // ---------- 그리기 ----------
+const memo = {};
+function put(id, h) { if (memo[id] === h) return; memo[id] = h; const el = $(id), a = document.activeElement, f = a && el.contains(a) && a.dataset.a, sl = el.scrollLeft; el.innerHTML = h; el.scrollLeft = sl; if (f) { const n = [...el.querySelectorAll('[data-a]')].find(x => x.dataset.a === f); if (n) n.focus({ preventScroll: true }); } }
 function hud() {
-  const m = G.apMax(S), due = G.rentDue(S), n = G.rentDay(S) - S.day, W = d => { const sure = d <= S.day + 1 || G.perk(S, 'seorin'), t = sure ? S.wx[d] : S.guess[d]; return d > G.LAST ? '' : `<span title="${G.WEATHER[t]}" role="img" aria-label="${['오늘', '내일', '모레'][d - S.day]} ${G.WEATHER[t]}${sure ? '' : ' 70%'}"><span class="lab">${['오늘', '내일', '모레'][d - S.day]}</span>${img(t, 1.5)}<span class="word">${G.WEATHER[t]}</span>${sure ? '' : ' 70%'}</span>`; };
-  $('hud').innerHTML = `<div><span class="day">${S.day}일째</span></div><div class="wx">${W(S.day)}${W(S.day + 1)}${W(S.day + 2)}</div>
-  <div class="pips" role="img" aria-label="행동력 ${S.ap}/${m}">${Array.from({ length: Math.max(m, S.ap) }, (_, i) => img(i < S.ap ? 'bolt' : 'bolt0', 1.5)).join('')}</div>
-  <div aria-label="가진 돈 ${S.gold}전">${img('coin', 1.5)}<span class="num">${S.gold}</span></div>
-  <div class="pips" role="img" aria-label="신용 ${S.trust}/5">${Array.from({ length: 5 }, (_, i) => img(i < S.trust ? 'heart' : 'heart0', 1.5)).join('')}</div>
-  <div class="rent ${n <= 1 && S.gold < due ? 'bad' : ''}">${img('house', 1.5)}<div><b>월세 ${due}전</b> <span>${n ? inDays(n) : '오늘'} 밤${S.debt ? ` (빚 ${S.debt} 포함)` : ''}</span></div></div>
-  <div class="acts">${btn('undo', img('undo', 1.5), 'plain ico', !undo.length, 'aria-label="되돌리기" title="되돌리기"')}${btn('menu', img(mute ? 'mute' : 'sign', 1.5), 'plain ico', false, 'aria-label="메뉴" title="메뉴"')}${btn('end', img('moon', 1.5) + '하루 마치기', 'red end')}</div>`;
-  const L = [...S.pr].sort((a, b) => a.due - b.due), F = S.fest ? [S.fest] : [];
-  $('strip').innerHTML = L.length + F.length ? [...L, ...F].map(c => `<button data-a="tab req" class="${ready(c) ? 'ok' : c.due - S.day <= 1 ? 'now' : ''}">${img(c.fest ? 'fest' : c.cl, 1.5)}${c.it.map(i => img(i.b, 1.5) + `<span>${Math.min(i.q, G.has(stock(c), i.b, i.g))}/${i.q}</span>`).join('')}<b>${ready(c) ? '준비 끝' : left(c)}</b></button>`).join('') : `<span class="none">${S.offers ? '축제 주문이 왔어요. 의뢰 탭에서 하나 고르세요' : '맡은 약속이 없어요. 의뢰 탭에서 골라 보세요'}</span>`;
+  const due = G.due(S), left = G.seasonLeft(S), low = !S.over && due > S.gold && left < 300, W = (k, l) => `<span role="img" title="${l} ${G.WEATHER[k]}" aria-label="${l} ${G.WEATHER[k]}">${img(k, 1.5)}</span>`;
+  put('hud', `<div><span class="day">${Math.floor(G.seasonNo(S) / 4) + 1}년 ${G.SEASONS[G.season(S)]} ${G.sday(S)}일</span><div class="clock" role="img" aria-label="하루 시간"><i data-day></i></div></div><div>${W(S.wx, '오늘')}<span class="word">${G.WEATHER[S.wx]}, 내일</span>${W(S.wx2, '내일')}</div>
+  <div aria-label="가진 돈 ${S.gold}전">${img('coin', 1.5)}<span class="num">${S.gold.toLocaleString()}</span></div><div aria-label="평판 ${S.rep}">${img('heart', 1.5)}<span class="num">${S.rep}</span></div>
+  ${S.over ? '' : `<button class="debt ${low ? 'bad' : ''}" data-a="go book story">${img('house', 1.5)}<span><b>${due ? `갚을 돈 ${due.toLocaleString()}전` : '이번 몫 끝'}</b> ${until((G.seasonNo(S) + 1) * G.SDAYS * G.DAY)}</span></button>`}
+  <div class="acts">${btn('pause', img(paused ? 'play' : 'pause', 1.5), 'plain ico', false, `aria-label="${paused ? '계속하기' : '멈추기'}" title="${paused ? '계속하기' : '멈추기'}"`)}${btn('fast', '3배', fast ? 'on ico' : 'plain ico', false, `aria-pressed="${fast}" aria-label="세 배 빠르게" title="세 배 빠르게"`)}${btn('menu', img('sign', 1.5), 'plain ico', false, 'aria-label="메뉴" title="메뉴"')}</div>`);
+  const L = [...S.pr].sort((a, b) => a.dl - b.dl); $('strip').classList.toggle('empty', !L.length); put('strip', L.length ? L.map(o => `<button data-a="tab order" class="${ready(o) ? 'ok' : o.dl - S.t < 40 ? 'now' : ''}">${img(o.cl, 1.5)}${o.it.map((i, x) => `${img(i.b, 1.5)}<span>${AL.get(o.id)[x]}/${i.n}</span>`).join('')}<b>${ready(o) ? '준비 끝 ' : ''}${until(o.dl)}</b></button>`).join('') : '<span class="none">맡은 약속이 없어요. 주문 게시판을 보세요</span>');
+  const c = G.CHAPTERS[S.ch]; put('guide', c && (S.ch < 9 || U.tab === 'farm') ? `<button class="box" data-a="go book story">${img('book', 1.5)}<span>${c.d}</span><em><b>${Math.min(...c.p(S)).toLocaleString()}/${c.p(S)[1].toLocaleString()}</b></em></button>` : '');
 }
-function plots() {
-  const s = view.s; if (!s) return; $('plots').innerHTML = S.plots.map((p, i) => {
-    const r = view.rect(i), C = p.c && G.CROPS[p.c], ripe = G.ripe(p), k = risk(p), dry = C && !ripe && !C.dry && !p.w;
-    const lab = !C ? `빈 밭${p.last ? `, 지난번 ${G.name(p.last)}` : ''}` : `${C.n}, ${ripe ? '다 익음' : G.nightsLeft(p) + '밤 남음'}, ${C.dry ? '물 필요 없음' : '물 ' + p.w}${p.cov ? ', 덮개 있음' : ''}${k ? ', 오늘 밤 ' + G.WEATHER[k] + ' 위험' : ''}`;
-    return `<button data-a="plot ${i}" class="${sel === i ? 'sel' : ''}" aria-label="${i + 1}번 밭: ${lab}" style="left:${r.x * s}px;top:${r.y * s}px;width:${PLOT * s}px;height:${PLOT * s}px">${C ? `<span class="w">${ripe || C.dry ? '' : dry ? img('drop0', 1) : img('drop', 1).repeat(p.w)}</span><span class="n ${ripe ? 'go' : ''}">${ripe ? '수확' : G.nightsLeft(p) + '밤'}</span>${k ? `<span class="k">${img(k, 1)}</span>` : ''}` : ''}</button>`;
-  }).join('');
+function tabs() {
+  const n = { order: S.pr.filter(ready).length || S.board.length, barn: S.an.filter(a => a.full || a.cry).length, work: S.jars.filter(j => j.t <= 0).length };
+  put('tabs', TABS.map(([k, t, i]) => `<button data-a="tab ${k}" aria-current="${U.tab === k}">${img(i, i === 'hen0' ? 1 : 1.5)}<span>${t}</span>${n[k] ? `<em>${n[k]}</em>` : ''}</button>`).join(''));
+  put('tools', TOOLS.map(([k, t, i]) => `<button data-a="tool ${k}" aria-pressed="${U.tool === k}">${img(i, 2)}<span>${k === 'plant' ? G.name(U.seed) + ' 심기' : k === 'water' ? '물 주기' : '손으로'}</span></button>`).join(''));
+  $('seeds').hidden = U.tool !== 'plant'; put('seeds', U.tool !== 'plant' ? '' : Object.keys(G.CROPS).sort((a, b) => G.fit(S, b) - G.fit(S, a) || G.CROPS[a].seed - G.CROPS[b].seed).map(c => { const f = G.fit(S, c); return `<button data-a="seed ${c}" aria-pressed="${U.seed === c}" class="${f < 1 || S.gold < G.CROPS[c].seed ? 'off' : ''}">${img(c, 2)}<b>${G.name(c)} ${G.CROPS[c].seed}전</b><small>${dur(G.CROPS[c].t)}, ${G.yieldOf(S, c)}개${f < 1 ? '<br><span class="x">제철 아님</span>' : G.CROPS[c].re ? '<br><span class="x">세 번 거둬요</span>' : ''}</small></button>`; }).join(''));
+  const H = { hand: '잡초를 뽑고, 익은 작물을 거두고, 나무를 베어요. 옆으로 쓸어도 돼요.', water: '물방울이 뜬 칸에 물을 줘요. 쓸면 한 줄이 금방이에요.', plant: '씨앗값은 심을 때 내요. 심고 나면 물을 줘야 자라요.' }; $('hint').className = hint ? 'say' : ''; if ($('hint').textContent !== (hint || H[U.tool])) $('hint').textContent = hint || H[U.tool];
 }
-function tools() {
-  $('tools').innerHTML = TOOLS.map(([k, n, ic]) => `<button data-a="tool ${k}" aria-pressed="${tool === k}">${img(ic, 1.5)}<span>${n}</span>${k === 'look' ? '' : `<small>${S.cr[k] ? S.cr[k] + '칸 더' : '3칸에 1'}</small>`}</button>`).join('') +
-    (tool === 'plant' ? `<div class="seeds">${Object.entries(G.CROPS).map(([k, C]) => { const lock = C.from > S.day; return `<button data-a="seed ${k}" aria-pressed="${seed === k}">${img(k, 1.5)}<span>${C.n}</span><small>${lock ? C.from + '일부터' : `${C.seed}전 ${C.nights}밤`}</small></button>`; }).join('')}</div>` : '') + `<div class="room ${G.cap(S) - G.used(S) <= 3 ? 'bad' : ''}" style="grid-column:1/-1;padding-inline:3px">창고 ${G.used(S)}/${G.cap(S)}${G.cap(S) - G.used(S) <= 3 ? '. 넘치는 물건은 반값에 팔려 나가요' : ''}</div>`;
-}
-function info() {
-  let h = ''; if (sel != null && S.plots[sel]) {
-    const p = S.plots[sel], C = p.c && G.CROPS[p.c], k = risk(p);
-    if (!C) h = `<div class="row">${img('field', 2)}<div><b>빈 밭</b><p>${p.last ? `지난번에 ${G.name(p.last)}${J(G.name(p.last), '을', '를')} 거뒀어요. 또 심으면 수확이 1 줄어요` : '무엇이든 심을 수 있어요'}</p></div></div>`;
-    else h = `<div class="row">${img(p.c, 2)}<div><b>${C.n}</b> ${G.ripe(p) ? '다 익었어요' : G.nightsLeft(p) + '밤 뒤에 익어요'}, ${G.yieldOf(p)}개 수확${p.mod ? ` (원래 ${C.y}, 연작이나 폭풍으로 ${G.yieldOf(p) - C.y})` : ''}${C.re ? `, ${C.times - p.h}번 더 거둘 수 있어요` : ''}<p class="mini">${C.note}</p>${k ? `<p class="bad">오늘 밤 ${G.WEATHER[k]}! 덮지 않으면 ${k === 'storm' ? '수확이 1 줄어요' : p.c === 'berry' ? '얼어 죽어요' : '자라지 않아요'}</p>` : ''}</div>${btn('clear ' + sel, img('pull', 1.5), 'plain ico', false, 'aria-label="작물 뽑아내기" title="작물 뽑아내기"')}</div>`;
-  } else if (tool === 'plant') { const C = G.CROPS[seed]; h = `<div class="row">${img(seed, 2)}<div><b>${C.n}</b> 씨앗 ${C.seed}전, ${C.nights}밤 뒤 ${C.y}개 (지금 팔면 개당 ${G.price(S, seed)}전)<p class="mini">${C.note}. 빈 밭을 누르면 심어요</p></div></div>`; }
-  $('info').innerHTML = h ? `<div class="box">${h}</div>` : '';
-}
-function gradeNote(P) {
-  const L = S.pr.concat(S.fest || []).flatMap(c => c.it.filter(i => i.b === P.b).map(i => ({ who: c.fest ? '축제 주문' : G.CLIENTS[c.cl].n, g: i.g }))); if (!L.length || P.g < 1) return '';
-  return L.map(x => x.g <= P.g ? `<p class="good">${x.who}에는 지금 등급이면 충분해요. 등급이 더 높아도 보수는 같아요</p>` : `<p class="bad">${x.who}에는 ${G.GRADE[x.g]} 이상이 필요해요</p>`).join('');
-}
-function guideText() {
-  const d = S.day, has = c => S.inv[c] || 0;
-  if (d === 1) { if (S.plots.slice(0, 2).some(p => p.c === 'turnip' && G.ripe(p)) && !S.done) return '다 익은 순무 두 칸을 눌러 거두세요. 행동력 1로 세 칸까지 할 수 있어요.'; if (!S.done) return S.pr.length ? '순무가 모였어요. 의뢰 탭에서 하루에게 납품하세요.' : '의뢰 탭에서 꼬마 하루의 순무 의뢰를 약속해 보세요.'; if (!S.plots.some(p => p.c === 'wheat')) return '밭에서 심기를 골라 밀을 심어 보세요. 내일 빵집에서 부탁이 올 것 같아요.'; if (S.plots.some(p => p.c === 'wheat' && !p.w)) return '이제 물을 고르고 심은 밭을 눌러 주세요.'; return '좋아요! 이제 하루를 마치세요. 남은 행동력은 내일로 넘어가지 않아요.'; }
-  if (!S.made && d < 9) { if (has('wheat') >= 3) return '밀이 모였어요. 공방에서 빵을 만들어 보세요.'; if (S.plots.some(p => p.c === 'wheat' && G.ripe(p))) return '밀이 익었어요. 거둬서 공방으로 가져가세요.'; }
-  if (d === 2) return S.board.some(c => c.cl === 'dusik') ? '두식이 빵 2개를 부탁했어요. 밀 3개가 들고 밀은 3밤이 걸려요. 기한을 거꾸로 세어 보고 약속하세요.' : '물은 이틀을 버텨요. 남은 밭에도 심어서 다음 의뢰를 준비하세요.';
-  if (d === 3) return '내일 비가 온다면 오늘 물은 아껴도 돼요. 여유가 있다면 상점과 동물 탭도 들러 보세요.';
-  if (d === 4) return '의뢰는 무시해도 괜찮지만, 약속은 지켜야 해요. 급하면 기한을 이틀 미룰 수 있어요.';
-  if (d === 5) return `내일 밤이 첫 월세예요. ${G.rentDue(S)}전이 안 되면 상점에서 남는 물건을 팔아 채우세요.`; if (d === 7) return '딸기와 호박 씨앗이 들어왔어요. 비싼 만큼 폭풍을 조심하세요.';
-  if (d === 13) return '축제 주문이 왔어요. 두 개 중 하나를 골라 24일까지 준비하세요.'; if (d === 19) return '이제부터 서리가 내려요. 딸기는 덮지 않으면 얼어 죽어요.'; return '';
-}
-function line() {
-  const D = []; for (let d = S.day; d < S.day + 6; d++) {
-    if (d > G.LAST) { D.push('<div></div>'); continue; } const it = [], n = d - S.day, crop = {};
-    for (const p of S.plots) if (p.c && G.nightsLeft(p) === n) crop[p.c] = (crop[p.c] || 0) + G.yieldOf(p); for (const c in crop) it.push(img(c, 1.5) + crop[c]);
-    for (const a of S.an) { const A = G.ANIMALS[a.k]; if (n && a.k !== 'pig' && (n - (A.cy - Math.min(a.t, A.cy - 1))) % A.cy === 0 && n >= A.cy - a.t) it.push(img(A.g, 1.5)); }
-    for (const c of S.pr) if (c.due === d) it.push(img(c.cl, 1)); if (S.fest && d === G.LAST) it.push(img('fest', 1)); if (d % 6 === 0) it.push(img('house', 1.5));
-    D.push(`<div><b>${n ? d + '일' : '오늘'}</b>${it.map(x => `<span class="it">${x}</span>`).join('')}</div>`);
-  }
-  const h = `<div class="box"><b>앞으로 엿새</b><div class="days">${D.join('')}</div><p class="mini">물을 거르지 않았을 때 익는 날, 동물이 주는 날, 약속 기한, 월세예요</p></div>`; document.querySelectorAll('.line').forEach(e => { e.innerHTML = h; });
-}
-const PANEL = {
-  farm: () => PANEL.req(),
-  req() {
-    return `${S.offers ? `<h2>축제 주문, 하나만</h2>${S.offers.map(c => cardHTML(c)).join('')}` : ''}<h2>맡은 약속 ${S.pr.length}/${G.slots(S)}</h2>${S.fest ? cardHTML(S.fest, 1) : ''}${[...S.pr].sort((a, b) => a.due - b.due).map(c => cardHTML(c, 1)).join('') || (S.fest ? '' : '<p>아직 없어요. 아래 게시판에서 골라 보세요.</p>')}<h2>의뢰 게시판</h2>${S.board.map(c => cardHTML(c)).join('') || '<p>오늘은 새 의뢰가 없어요. 아침마다 두 장씩 붙어요.</p>'}<div class="line only"></div>`;
-  },
-  craft() {
-    return `<h2>공방</h2><label class="box card row"><input type="checkbox" id="herb" ${herb ? 'checked' : ''} style="width:24px;height:24px;accent-color:#d8405f">${img('herb', 1.5)}<span>허브 1개를 더 넣어 공들이기 확률 +15%p (가진 허브 ${S.inv.herb || 0})</span></label><div class="grid">${Object.entries(G.RECIPES).map(([b, R]) => {
-      const lock = R.need && !S.up[R.need], can = !lock && S.ap > 0 && Object.entries(R.in).every(([i, n]) => (S.inv[i] || 0) >= n + (herb && i === 'herb' ? 1 : 0)) && (!herb || S.inv.herb), o = G.odds(S, b, 1, herb).p;
-      return `<div class="box card ${lock ? 'lock' : ''}">${img(b, 3)}<h3>${R.n} ${G.batchOut(S, b)}개</h3><div class="want" style="justify-content:center;margin:2px 0">${Object.entries(R.in).map(([i, n]) => `<span class="${(S.inv[i] || 0) >= n ? 'ok' : ''}" title="${G.name(i)}">${img(i, 1.5)}${S.inv[i] || 0}/${n}</span>`).join('')}</div><p class="mini">팔면 개당 ${G.price(S, b + ':1')}전<br>${lock ? `${G.UPS[R.need].n} 필요` : `좋음 성공률 ${Math.round(o * 100)}%`}</p>${btn('craft ' + b, img('bolt', 1) + '1 만들기', '', !can)}</div>`;
-    }).join('')}</div>`;
-  },
-  pet() {
-    return `<h2>축사 ${S.an.length}/${G.stalls(S)}</h2>${S.an.map(a => {
-      const A = G.ANIMALS[a.k], n = A.cy - Math.min(a.t, A.cy - 1), dn = G.moodDrop(S, a), P = G.GOODS[A.g];
-      return `<div class="box card"><div class="top"><span class="face">${img(a.k + '0', 3)}</span><div><h3>${A.kind} ${A.n}</h3><p>${A.tag}: ${A.rule}</p></div></div><div class="foot"><div><span aria-label="기분 ${a.m}/3">${[0, 1, 2].map(i => img(i < a.m ? 'heart' : 'heart0', 1.5)).join('')}</span> <span class="${dn && a.m - dn <= 0 ? 'bad' : ''}">${dn ? `오늘 밤 -${dn}` : '오늘 밤은 그대로'}</span><p>${a.k === 'pig' ? `내일 송로 ${a.m === 3 ? 65 : 40}%, 아니면 허브` : `${inDays(n)} ${P.n} ${A.out}개`}${a.k !== 'pig' ? ' (기분이 가득이면 1개 더)' : ''}</p></div>${btn('care ' + a.k, img('bolt', 1) + '1 보살피기', '', S.ap < 1 || a.m >= 3 && a.cared)}</div></div>`;
-    }).join('') || '<p>아직 빈 축사예요. 동물은 매일 밤 사료값 2전이 들고, 이틀에 한 번쯤 보살펴야 해요.</p>'}<h2>데려올 수 있는 동물</h2>${Object.entries(G.ANIMALS).filter(([k]) => !G.owns(S, k)).map(([k, A]) => `<div class="box card"><div class="top"><span class="face">${img(k + '0', 3)}</span><div><h3>${A.kind} ${A.n}</h3><p>${A.tag}: ${A.rule}</p></div></div><div class="foot"><p>${k === 'pig' ? `매일 송로(팔면 ${G.price(S, 'truffle')}전) 40%, 아니면 허브` : `${A.cy === 1 ? '매일' : A.cy + '일마다'} ${G.GOODS[A.g].n} ${A.out}개 (팔면 개당 ${G.price(S, A.g)}전)`}</p>${btn('animal ' + k, img('coin', 1) + A.cost + ' 데려오기', '', S.gold < A.cost || S.an.length >= G.stalls(S))}</div></div>`).join('') || '<p>모두 식구가 됐어요.</p>'}`;
-  },
-  shop() {
-    const K = Object.keys(S.inv).sort(); return `<h2>창고 ${G.used(S)}/${G.cap(S)}</h2><p>많이 팔수록 값이 떨어지고, 아침마다 조금씩 회복돼요. 의뢰로 넘기는 편이 훨씬 비싸요.</p><div class="grid">${K.map(k => { const { b, g } = G.split(k), rs = G.reserved(S, b) && g !== 0; return `<div class="box card">${img(b, 3)}<h3>${G.name(b)} ${S.inv[k]}개</h3><p class="mini">${g == null ? '' : G.GRADE[g] + (g === 0 ? ', 의뢰에는 못 써요' : '')}</p>${rs ? '<p class="bad">약속에 필요해요</p>' : ''}<p class="mini">다음 것은 ${G.price(S, k, 1)}전</p>${btn('sell ' + k, armed === k ? '정말 팔까요?' : `${G.price(S, k)}전에 팔기`, armed === k ? 'red' : '')}</div>`; }).join('') || '<p>창고가 비어 있어요.</p>'}</div>
-    <h2>시설</h2><p>${S.bought === S.day ? '오늘은 이미 하나 들였어요. 내일 또 살 수 있어요.' : '하루에 하나만 들일 수 있어요. 행동력은 들지 않아요.'}</p>${Object.entries(G.UPS).filter(([k, U]) => !S.up[k] && (!U.after || S.up[U.after])).map(([k, U]) => `<div class="box card row">${img(k.startsWith('field') ? 'field' : k, 2)}<div><h3>${U.n}</h3><p>${U.d}</p></div>${btn('up ' + k, img('coin', 1) + U.c, '', S.gold < U.c || S.bought === S.day, `aria-label="${U.n} ${U.c}전에 사기"`)}</div>`).join('') || '<p>모든 시설을 갖췄어요.</p>'}`;
-  },
-};
+function resize() { const v = $('view'); if (!v.clientWidth) return; const top = v.getBoundingClientRect().top + scrollY; view.size(v.clientWidth, small.matches ? innerHeight - top - 78 - 102 : Math.max(436, innerHeight - 250), small.matches); view.bg = null; }
 function render() {
-  if (!S) return; const f = document.activeElement, fk = f && f.dataset && f.dataset.a, fi = f && f.id; if (!small.matches && tab === 'farm') tab = 'req'; document.body.dataset.tab = tab;
-  allot(); hud(); if (!small.matches || tab === 'farm') { const w = $('view').clientWidth; if (w) { view.size(w); $('view').style.height = 160 * view.s + 'px'; plots(); } tools(); info(); }
-  const g = tip && guideText(); $('guide').innerHTML = g ? `<div class="box row">${img('me0', 2)}<div>${g}</div>${btn('tip', '끄기', 'plain')}</div>` : '';
-  $('news').innerHTML = S.news.length ? `<div class="box"><b>오늘 아침 소식</b><ul>${S.news.map(n => `<li class="${n.bad ? 'bad' : ''}">${img(G.ANIMALS[n.i] ? n.i + '0' : n.i, 1)}<span>${n.t}</span></li>`).join('')}</ul></div>` : '';
-  const done = S.pr.concat(S.fest || []).filter(ready).length;
-  $('tabs').innerHTML = TABS.map(([k, n, ic]) => `<button data-a="tab ${k}" ${tab === k ? 'aria-current="true"' : ''}>${img(ic, k === 'pet' ? 1.2 : 1.5)}<span>${n}</span>${k === 'req' && (done || S.offers) ? `<em>${S.offers ? '새 주문' : '납품 ' + done}</em>` : ''}</button>`).join('');
-  $('panel').innerHTML = PANEL[tab](); line();
-  if (!$('dlg').open && !$('game').hidden) { const at = k => k && [...document.querySelectorAll('#game [data-a]')].find(e => e.dataset.a === k && e.offsetParent), e = $('game').contains(f) && fi ? $(fi) : at($('dlg').contains(f) ? opener : fk) || (opener && (at(opener) || at('tab ' + tab))); if (e) e.focus({ preventScroll: true }); }
+  if (!S || $('game').hidden) return; if (!small.matches && U.tab === 'farm') U.tab = 'order'; document.body.dataset.tab = U.tab; document.body.dataset.tool = U.tool; allot(); hud(); tabs(); $('paused').hidden = !paused; if (paused && !$('paused').innerHTML) $('paused').innerHTML = btn('pause', img('play', 1.5) + '계속하기'); if (U.tab !== 'farm') put('panel', P[U.tab]()); live();
 }
+function live() { for (const e of document.querySelectorAll('[data-dl]')) { const t = clock(+e.dataset.dl - S.t); if (e.textContent !== t) e.textContent = t; } for (const e of document.querySelectorAll('[data-bar]')) { const [a, b] = e.dataset.bar.split(',').map(Number); e.style.width = Math.min(100, (S.t - a) / (b - a) * 100) + '%'; } const d = document.querySelector('[data-day]'); if (d) d.style.width = S.t % G.DAY / G.DAY * 100 + '%'; }
 
-// ---------- 대화창 ----------
-let dlgAt = 0, opener = null;
-function dialog(kind, h) { dlgKind = kind; const d = $('dlg'); d.innerHTML = h; if (!d.open) { d.showModal(); dlgAt = performance.now(); } d.scrollTop = 0; const f = d.querySelector('[data-safe]'); if (f) f.focus(); }
-// Esc를 거듭 누르면 브라우저가 막을 수 없이 닫아 버린다. 마무리해야 하는 창은 다시 연다
-$('dlg').addEventListener('close', () => { if ($('dlg').open || busy || !S || $('game').hidden) return; if (S.pend) craftDlg(); else if (S.over) overDlg(); });
-function close() { dlgKind = null; if ($('dlg').open) $('dlg').close(); }
-$('dlg').addEventListener('cancel', e => { if (['craft', 'over', 'rent'].includes(dlgKind)) e.preventDefault(); else dlgKind = null; });
-function craftDlg(shake) {
-  const P = S.pend, R = G.RECIPES[P.b], g = P.g, o = g > 0 && g < 3 ? G.odds(S, P.b, g, P.herb) : null, pc = x => Math.round(x * 100);
-  dialog('craft', `<h2>${R.n} ${P.n}개, ${G.GRADE[g]}</h2><div class="make g${g}">${img(P.b, 6)}</div>${g === 0 ? '<p>욕심이 과했어요. 모두 흠이 생겨 의뢰에는 못 쓰고, 헐값에 팔 수만 있어요.</p>' : g === 3 ? '<p>더할 나위 없는 명품이에요! 시장값이 두 배예요.</p>' : `<p>지금 멈추면 ${G.GRADE[g]} 등급 ${P.n}개를 확실히 얻어요.</p><div class="odds"><b>공들이기: ${G.GRADE[g + 1]} 등급 (시장값 ${G.GM[g + 1]}배)</b><b>${pc(o.p)}%</b><div class="bar"><i class="full" style="width:${o.p * 100}%"></i></div></div><p class="mini">${o.parts.map(([n, v]) => `${n} ${pc(v)}`).join(' + ')}</p><p class="bad">실패하면 ${P.n}개 모두 흠(반값)이 되고 의뢰에 못 써요</p>`}${gradeNote(P)}<div class="foot">${o ? btn('push', '공들이기', 'red') : '<span></span>'}${btn('finish', '완성하기', '', false, 'data-safe')}</div>`);
+// ---------- 대화 상자 ----------
+function dialog(kind, h) { dlgKind = kind; dlgAt = performance.now(); const d = $('dlg'); d.innerHTML = h; if (!d.open) d.showModal(); d.scrollTop = 0; const f = d.querySelector('[autofocus],.btn.red,.btn:not([aria-disabled=true])'); if (f) f.focus(); }
+function close() { if (mini) { mini.kill(); mini = null; } dlgKind = null; if ($('dlg').open) $('dlg').close(); const o = opener && document.querySelector(`#game [data-a="${CSS.escape(opener)}"]`); if (o) o.focus({ preventScroll: true }); }
+$('dlg').addEventListener('close', () => { if (mini) { mini.kill(); mini = null; } dlgKind = null; });
+let mk = null;
+function makeDlg(b) { const R = G.RECIPES[b], m = G.maxMake(S, b); if (!mk || mk.b !== b) mk = { b, n: m }; mk.n = Math.max(1, Math.min(m, mk.n)); const g = G.STATIONS[R.at].g, sk = G.skilled(S, b), hasQ = Object.keys(R.in).some(G.graded);
+  dialog('make', `<h2>${G.name(b)} 만들기</h2><div class="want">${Object.entries(R.in).map(([i, n]) => `<span class="w ok">${img(i, 1.5)}${G.name(i)} ${n * mk.n}</span>`).join('')}</div><div class="step">${btn('num -1', '-', 'plain ico', mk.n <= 1, 'aria-label="하나 줄이기"')}<span class="num">${mk.n}</span>${btn('num 1', '+', 'plain ico', mk.n >= m, 'aria-label="하나 늘리기"')}<span>${mk.n * R.out}개 나와요</span></div>
+  ${hasQ ? `<label class="chk"><input type="checkbox" id="best" ${U.best ? 'checked' : ''}> 별 많은 재료부터 쓰기 (점수가 올라요)</label>` : ''}<p><b>${Mini.HELP[g][0]}</b>. ${Mini.HELP[g][1]}.</p>${G.graded(b) ? '<p class="mini">잘할수록 별이 늘어요. 별 하나 1배, 둘 1.35배, 셋 1.8배 값이에요.</p>' : '<p class="mini">별이 붙지 않는 재료라 편하게 해도 돼요.</p>'}
+  <div class="foot">${btn('close', '닫기', 'plain')}${sk ? btn('quick', '빠르게 (별 둘)', 'plain') : ''}${btn('begin', '시작하기', 'red', false, 'autofocus')}</div>`); }
+function miniDlg() { const b = mk.b, R = G.RECIPES[b], g = G.STATIONS[R.at].g; dialog('mini', `<h2>${G.name(b)}</h2><canvas id="mini" aria-label="손놀림 게임"></canvas><p id="mmsg" aria-live="polite"></p>${g === 'weave' ? `<div class="keys">${['←', '↑', '→'].map((t, i) => `<button class="btn" data-k="${i}" aria-label="${['왼쪽', '위', '오른쪽'][i]}">${t}</button>`).join('')}</div>` : ''}<div class="foot"><span></span>${btn('close', '그만두기', 'plain')}</div>`); if (document.activeElement) document.activeElement.blur(); const cv = $('mini'); mini = new Mini(cv, g, Math.min(4, G.tier[b]), b, s => { mini.kill(); mini = null; finish(s); }, beep); for (const k of document.querySelectorAll('[data-k]')) { k.addEventListener('pointerdown', e => { e.preventDefault(); mini && mini.key(+k.dataset.k); }); k.addEventListener('click', e => { if (e.detail === 0 && mini) mini.key(+k.dataset.k); }); } }
+function finish(score, quick) {
+  const b = mk.b, r = act('craft', b, mk.n, score, U.best, quick); if (!r.ok) { close(); return render(); } beep(r.q === 3 ? 'win' : 'grow'); render(); const R = G.RECIPES[b], more = G.maxMake(S, b) && !(R.at === 'jar' && S.jars.length >= 1 + S.st.jar * 2);
+  dialog('done', `<h2>${['', '조금 서툴렀어요', '잘 만들었어요', '최고예요!'][r.q] || '다 됐어요'}</h2><div class="made q${r.q}">${img(b, 4)}<p>${stars(r.q)} <b>${G.name(b)} ${r.n}개</b></p>${quick ? '' : `<p>손놀림 ${score}점${r.bonus ? `, 재료 덕분에 +${r.bonus}` : ''}${S.st[R.at] > 1 ? `, 작업대 +${(S.st[R.at] - 1) * 3}` : ''}</p>`}</div>${r.learned ? '<p class="good"><b>손에 익었어요!</b> 이제 손놀림 없이도 별 둘로 만들 수 있어요.</p>' : ''}${R.wait ? `<p>장독대에서 ${dur(R.wait)} 익으면 꺼내요.</p>` : r.q && r.q < 3 && !quick ? '<p class="mini">82점부터 별 셋, 50점부터 별 둘이에요.</p>' : ''}<div class="foot">${btn('make ' + b, '더 만들기', 'plain', !more)}${btn('close', '좋아요', 'red')}</div>`);
 }
-function endCheck() {
-  allot(); const w = [], W = S.wx[S.day], dry = S.plots.filter(p => p.c && !G.ripe(p) && !G.CROPS[p.c].dry && !p.w).length, r = S.plots.filter(risk).length;
-  if (S.ap) w.push(['bolt', `행동력이 ${S.ap} 남았어요. 내일로 넘어가지 않아요`]); if (dry) w.push(['drop', `물이 없는 밭 ${dry}칸은 오늘 밤 자라지 않아요`]);
-  for (const c of S.pr) if (c.due <= S.day) w.push([c.cl, `${G.CLIENTS[c.cl].n}의 부탁(${need(c)})이 오늘까지예요. ${ready(c) ? '지금 납품할 수 있어요!' : G.canDeliver(S, c) ? '납품할 수 있지만 다른 약속과 물건이 겹쳐요' : G.CLIENTS[c.cl].loss ? `신용이 ${G.CLIENTS[c.cl].loss} 떨어져요` : '신용은 그대로예요'}`, G.canDeliver(S, c) ? btn('deliver ' + c.id, '납품', 'red') : c.ext || c.due >= G.LAST ? '' : btn('extend ' + c.id, `이틀 미루기 (${Math.round(c.pay * .7)}전으로)`, 'plain')]);
-  if (S.offers) w.push(['fest', '축제 주문을 아직 고르지 않았어요', btn('goto req', '고르기', 'plain')]);
-  for (const a of S.an) if (a.m > 0 && a.m - G.moodDrop(S, a) <= 0) w.push([a.k + '0', `${G.ANIMALS[a.k].n}의 기분이 오늘 밤 바닥나요. 그러면 아무것도 주지 않아요`, S.ap ? btn('care ' + a.k, '보살피기', 'plain') : '']);
-  if (S.fest && S.day === G.LAST) w.push(['fest', G.canDeliver(S, S.fest) ? '축제 주문을 납품할 수 있어요!' : '축제 주문을 채우지 못했어요', G.canDeliver(S, S.fest) ? btn('deliver ' + S.fest.id, '납품', 'red') : '']);
-  const due = G.rentDue(S), rent = S.day % 6 === 0; if (rent && S.gold < due) w.push(['house', `월세 ${due}전에서 ${due - S.gold}전이 모자라요. ${S.day === G.LAST ? '마지막 월세를 못 내면 공방을 잃어요' : '신용이 1 떨어지고 모자란 돈은 1.2배 빚이 돼요'}${spare() ? `. 약속에 안 쓰는 물건을 팔면 ${spare()}전쯤 생겨요` : ''}`, spare() ? btn('goto shop', '상점으로', 'plain') : '']);
-  if (S.an.length && S.gold - (rent ? Math.min(due, S.gold) : 0) < S.an.length * 2) w.push(['hen0', '사료값(마리당 2전)이 모자라요. 순무나 밀을 대신 먹거나 굶어요']); if (r) w.push([W, `오늘 밤 ${G.WEATHER[W]}! 덮지 않은 밭 ${r}칸이 피해를 입어요`]);
-  const goat = G.owns(S, 'goat'); if (goat && goat.m <= 1 && S.plots.some(G.ripe)) w.push(['goat0', '고집이의 기분이 나빠요. 다 익은 밭 한 칸을 먹을 거예요']);
-  return w;
-}
-function endDlg() { const w = endCheck(); if (!w.length) return goNight(); dialog('end', `<h2>${S.day}일째를 마칠까요?</h2><ul>${w.map(([i, t, b]) => `<li>${img(i, 1.5)}<span style="flex:1">${t}</span>${b || ''}</li>`).join('')}</ul><div class="foot">${btn('close', '조금 더 할래요', 'plain', false, 'data-safe')}${btn('sleep', '하루 마치기', 'red')}</div>`); }
-function goNight() {
-  close(); if (busy) return; busy = true; beep('night'); const wk = G.week(S), d = S.day; undo = []; sel = armed = null; G.endDay(S);
-  if (!S.over && [7, 13, 19].includes(S.day)) snaps[S.day] = JSON.stringify(S); store();
-  const N = $('night'); N.innerHTML = img('moon', 4) + `<span>${S.over ? '마지막 밤' : S.day + '일째 아침'}</span>`; N.classList.add('on');
-  setTimeout(() => { if (small.matches) tab = 'farm'; render(); window.scrollTo(0, 0); N.classList.remove('on'); busy = false; if (S.over) return overDlg(); if (d % 6 === 0) rentDlg(wk); }, calm.matches ? 300 : 900);
-}
-function rentDlg(wk) {
-  const R = S.lastRent; if (!R) return; const tr = S.hist.filter(h => h.k === 'trust' && h.d > wk * 6 && h.d <= wk * 6 + 6).reduce((a, h) => a + h.n, 0); beep(R.ok ? 'coin' : 'bad');
-  dialog('rent', `<h2>${R.ok ? '월세를 냈어요' : '월세가 모자랐어요'}</h2><ul><li>${img('house')}<span>${R.ok ? `${R.due}전을 내고 ${R.left}전이 남았어요` : `${R.short}전이 모자라 신용이 1 떨어졌어요. 빚 ${R.debt}전은 다음 월세에 붙어요`}</span></li><li>${img('coin')}<span>${wk + 1}주차에 번 돈 ${S.inc[wk]}전</span></li><li>${img('heart')}<span>신용 변화 ${tr > 0 ? '+' : ''}${tr}, 지금 ${S.trust}</span></li>${S.best ? `<li>${img('star')}<span>지금까지 가장 값진 납품: ${S.best.t} (${S.best.pay}전)</span></li>` : ''}</ul><p>다음 월세는 ${G.rentDay(S)}일 밤, ${G.rentDue(S)}전이에요.</p><div class="foot"><span></span>${btn('close', '새 주 시작')}</div>`);
-}
-function overDlg() {
-  const win = S.over === 'win', n = G.stars(S), bad = S.hist.filter(h => h.n < 0).slice(-7); beep(win ? 'win' : 'lose');
-  dialog('over', `<h2>${win ? '공방을 지켜냈어요!' : S.over === 'trust' ? '마을의 신용을 모두 잃었어요' : '마지막 월세를 내지 못했어요'}</h2>${win ? `<p>${[0, 1, 2].map(i => img(i < n ? 'star' : 'star0', 3)).join('')}</p><ul><li class="good">마지막 월세를 냈어요</li><li class="${S.festDone ? 'good' : 'mini'}">축제 주문 납품 ${S.festDone ? '성공' : '못 함'}</li><li class="${S.gold >= 400 ? 'good' : 'mini'}">남은 돈 ${S.gold}전 (별은 400전부터)</li></ul>` : `<p>무엇이 발목을 잡았는지 볼까요?</p><ul>${bad.map(h => `<li>${img(h.k === 'trust' ? 'heart' : 'coin', 1.5)}<span>${h.d}일: ${h.t} (${h.k === 'trust' ? '신용 ' : ''}${h.n}${h.k === 'gold' ? '전' : ''})</span></li>`).join('')}</ul>`}<p>납품 ${S.done}건, 만든 물건 ${S.made}개, 명품 ${S.master}개</p>
-  ${!win && !rewound ? `<p style="margin-top:10px"><b>한 번은 되감을 수 있어요</b></p><div class="foot" style="justify-content:flex-start">${Object.keys(snaps).map(d => btn('rewind ' + d, d + '일 아침으로', 'plain')).join('')}</div>` : ''}<div class="foot">${btn('title', '첫 화면으로', 'plain')}${btn('new ' + S.mode, '새로 하기', 'red')}</div>`);
-}
-const HOW = `<ul class="how"><li>${img('bolt')}<span>하루에 행동력 5. 밭일은 1로 세 칸, 만들기와 보살피기는 한 번에 1이에요. 사고팔기와 납품은 공짜예요.</span></li><li>${img('note')}<span>약속한 의뢰를 기한 안에 납품해 돈을 벌어요. 못 지키면 신용이 떨어지고, 0이 되면 끝나요.</span></li><li>${img('hammer')}<span>물건을 만들 때 공들이면 등급이 오르지만, 실패하면 모두 흠이 생겨요. 멈출 때를 고르세요.</span></li><li>${img('house')}<span>6, 12, 18, 24일 밤에 월세가 나가요. 마지막 월세까지 내면 이겨요.</span></li><li>${img('storm')}<span>폭풍은 허브, 딸기, 호박을 망가뜨리고 폭염은 물을 두 배로 말려요. 예보를 보고 덮개를 씌우세요.</span></li></ul>`;
-function menuDlg() { dialog('menu', `<h2>쉬어 가기</h2>${HOW}<div class="foot">${btn('mute', mute ? '소리 켜기' : '소리 끄기', 'plain')}${btn('tiptoggle', tip ? '도움말 끄기' : '도움말 켜기', 'plain')}${btn('title', '첫 화면으로', 'plain')}${btn('close', '계속하기')}</div>`); }
+const HOW = `<ul class="how"><li>${img('hand', 1.5)}<span>밭에서 잡초를 치우고 씨앗을 심고 물을 줘요. 옆으로 쓸면 여러 칸을 한 번에 해요.</span></li><li>${img('hammer', 1.5)}<span>작업대마다 손놀림이 달라요. 밀은 밀가루로, 반죽으로, 빵으로 이어져요. 단계를 거칠수록 비싸요.</span></li><li>${img('shop', 1.5)}<span>소금, 이스트, 유리병처럼 집에서 못 만드는 건 장터 잡화점에서 사요.</span></li><li>${img('note', 1.5)}<span>주문은 맡는 순간부터 시간이 흘러요. 넘기면 평판이 떨어져요.</span></li><li>${img('house', 1.5)}<span>계절이 끝날 때마다 빚을 나눠 갚아요. 못 갚아도 게임은 끝나지 않지만 이자가 붙어요.</span></li><li>${img('pause', 1.5)}<span>행동력은 없어요. 상자를 열어 두거나 멈추기를 누르면 시간도 멈춰요.</span></li></ul>`;
+function menuDlg() { dialog('menu', `<h2>메뉴</h2><p>놀이는 이 기기에 저절로 저장돼요.</p><div class="foot">${btn('how', '하는 법', 'plain')}${btn('mute', U.mute ? '소리 켜기' : '소리 끄기', 'plain')}${btn('title', '첫 화면', 'plain')}${btn('close', '돌아가기', 'red')}</div>`); }
+function reportDlg(r) { beep(r.miss ? 'lose' : 'win'); const s = G.SEASONS[r.n % 4]; dialog('report', `<h2>${s}${J(s, '이', '가')} 지났어요</h2><ul><li>${img('coin', 1.5)}번 돈 ${r.inc.toLocaleString()}전</li><li>${img('note', 1.5)}납품 ${r.done}번, 놓친 약속 ${r.fail}번</li><li>${img('house', 1.5)}갚은 돈 ${r.paid.toLocaleString()}전</li></ul>${r.miss ? `<p class="bad">${r.miss.toLocaleString()}전이 모자라 이자 ${r.fee.toLocaleString()}전이 붙었어요. 다음 계절 몫도 조금 늘어요.</p>` : '<p class="good">이번 몫을 잘 갚았어요.</p>'}<p>${S.over ? '' : `이번 계절엔 ${G.due(S).toLocaleString()}전이에요. `}${G.SEASONS[G.season(S)]} 제철: ${Object.keys(G.CROPS).filter(c => G.CROPS[c].s.includes(G.season(S))).map(G.name).join(', ')}</p><div class="foot"><span>남은 빚 ${S.debt.toLocaleString()}전</span>${btn('close', G.SEASONS[G.season(S)] + ' 시작하기', 'red')}</div>`); }
+function freeDlg() { beep('win'); dialog('free', `<h2>다시, 우리 집</h2><div class="made q3">${img('bighouse', 3)}</div><p>빚을 모두 갚았어요. 풀밭이던 농장이 할머니가 가꾸던 모습으로 돌아왔어요.</p><p>${G.seasonNo(S) + 1}번째 계절, 납품 ${S.cnt.done || 0}번, 만든 물건 ${S.cnt.make || 0}개. 농장은 이대로 계속돼요.</p><div class="foot"><span></span>${btn('close', '계속 살기', 'red')}</div>`); }
 
 // ---------- 첫 화면 ----------
-const demo = G.create(3, 'norm'); demo.wx[1] = 'sun'; demo.up = { oven: 1, loom: 1, canal: 1, bench: 1 }; while (demo.plots.length < 12) demo.plots.push({ ...demo.plots[5] });
-['turnip', 'pump', 'berry', 'wheat', 'wheat', 'herb', 'berry', 'pump', 'turnip', 'herb', 'wheat', 'pump'].forEach((c, i) => Object.assign(demo.plots[i], { c, w: 1, g: i === 4 ? 2 : i === 11 ? 3 : 9 })); demo.an = ['hen', 'goat', 'sheep', 'pig'].map(k => ({ k, m: 3, t: 0 }));
-function title(confirm) {
-  close(); $('game').hidden = true; $('title').hidden = false; const live = S && !S.over;
-  $('tbox').innerHTML = `<p>농사짓고, 만들고, 동물을 돌보며 마을의 부탁을 들어주세요. 24일 동안 월세를 네 번 내면 공방은 당신 것이 돼요.</p>${confirm ? `<p class="bad"><b>하던 판(${S.day}일째)이 지워져요. 새로 시작할까요?</b></p><div>${btn('title', '아니요', 'plain')}${btn('new! ' + confirm, '새로 시작', 'red')}</div>` : `${live ? btn('resume', `이어서 하기 (${S.day}일째, ${G.MODES[S.mode].n})`, 'red') : S && S.over !== 'win' && S.over && !rewound ? btn('resume', '지난 판 되감기', 'red') : ''}<div class="modes">${Object.entries(G.MODES).map(([k, M]) => btn('new ' + k, `${M.n}<small>마지막 월세 ${M.rent[3]}전</small>`, live || k !== 'norm' ? 'plain' : 'red')).join('')}</div>${btn('how', '어떻게 하나요?', 'plain')}`}`;
-  poster.size($('title').clientWidth);
+const demo = G.create(7, 'norm'); demo.t = 60; demo.fix = { house: 1, barn1: 1, well: 1, stall: 1 }; demo.plots.forEach((p, i) => { const c = Object.keys(G.CROPS); p.ob = null; p.c = c[i * 5 % 14]; p.g = i % 5 ? 999 : 20; p.w = 40; }); demo.an = ['hen', 'goat', 'sheep', 'pig', 'bee'].map((k, i) => ({ id: i, k, n: '', love: 50, fed: 1 }));
+let asked = null;
+function title(ask) {
+  asked = ask; paused = false; if (ask == null) close(); $('game').hidden = true; $('title').hidden = false; poster.size($('title').clientWidth, 440); const go = S && !ask;
+  $('tbox').innerHTML = ask ? `<p>지금 하던 농장(${Math.floor(G.seasonNo(S) / 4) + 1}년 ${G.SEASONS[G.season(S)]})이 지워져요. 새로 시작할까요?</p><div class="foot">${btn('title', '돌아가기', 'plain')}${btn('new! ' + ask, '새로 시작하기', 'red')}</div>`
+    : `<p>오래 비워 둔 할머니의 농장에 돌아왔어요. 남은 건 낡은 손 도구와 농장 빚이에요. 기르고, 빻고, 굽고, 담가서 농장을 되살려 보세요.</p>${go ? btn('resume', `이어서 하기 (${Math.floor(G.seasonNo(S) / 4) + 1}년 ${G.SEASONS[G.season(S)]} ${G.sday(S)}일)`, 'red') : ''}
+    <div class="modes">${[['easy', '빚 절반, 기한 넉넉'], ['norm', '기한을 챙겨야 해요'], ['hard', '빚도 기한도 빠듯']].map(([m, d]) => btn('new ' + m, `<b>${G.MODES[m].n}</b><small>${d}</small>`, m === 'norm' && !go ? 'red' : m === 'norm' ? '' : 'plain')).join('')}</div>${btn('how', '하는 법', 'plain')}${oldSave() ? '<p>전에 하던 24일짜리 놀이는 <a href="classic/index.html">여기서 이어 할 수 있어요</a></p>' : ''}`;
 }
-function start() { $('title').hidden = true; $('game').hidden = false; render(); window.scrollTo(0, 0); if (S.pend) craftDlg(); else if (S.over) overDlg(); }
-function fresh(mode) { S = G.create((Math.random() * 2 ** 31) | 0, mode); snaps = { 1: JSON.stringify(S) }; rewound = false; undo = []; tab = 'farm'; tool = 'harvest'; sel = null; close(); store(); start(); }
+function start() { close(); $('title').hidden = true; $('game').hidden = false; for (const k in memo) delete memo[k]; render(); resize(); window.scrollTo(0, 0); }
+function fresh(m) { S = G.create(Math.random() * 2 ** 31 | 0, m); Object.assign(U, { tab: 'farm', tool: 'hand', st: 'mill', seed: 'wheat', town: 'buy', book: 'story' }); fast = false; cur = null; store(); start(); }
 
 // ---------- 입력 ----------
-function run(k, ...a) {
-  const before = JSON.stringify(S), r = G.act(S, k, ...a); if (r.err) { beep('bad'); toast(r.err, 'err'); return r; }
-  if (k === 'push' || k === 'finish') undo = k === 'push' ? [] : undo; else { undo.push(before); if (undo.length > 80) undo.shift(); }
-  armed = null; if (r.warn) toast(r.warn, '', 'star'); store(); return r;
+function act(k, ...a) { const r = G.act(S, k, ...a); if (r.err) { beep('bad'); toast(r.err, 'err'); } else store(); return r; }
+function drain() { while (S.ev.length) { const e = S.ev.shift(); toast(e.t, e.bad ? 'err' : '', e.i); beep(e.bad ? 'bad' : e.i === 'star' ? 'win' : 'grow'); } if ($('dlg').open) return; if (S.report) { const r = S.report; S.report = null; reportDlg(r); } else if (S.over === 1) { S.over = 2; freeDlg(); } }
+// 밭에서 한 칸 일하기. 물이나 씨앗을 들고 있어도 잡초, 까마귀, 익은 작물은 손으로 처리한다
+function touch(h, quiet) {
+  if (!h) return; if (paused) { paused = false; } let r; const p = h.k === 'plot' ? S.plots[h.i] : null;
+  if (p) { const byHand = U.tool === 'hand' || p.ob || p.weed || G.ripe(p) || S.crow && S.crow.i === h.i; if (quiet && (p.ob && p.hp > 1 && U.tool !== 'hand')) return; r = byHand ? G.act(S, 'hand', h.i) : U.tool === 'water' ? G.act(S, 'water', h.i) : G.act(S, 'plant', h.i, U.seed); }
+  else if (h.k === 'tree') r = G.act(S, 'tree', h.i); else r = G.act(S, 'animal', h.i);
+  if (r.err) { if (!quiet) { hint = r.err; beep('bad'); clearTimeout(touch.t); touch.t = setTimeout(() => { hint = ''; render(); }, 2600); } render(); return; }
+  hint = ''; if (p) view.go(h.i); if (r.fx === 'hit') { view.shake[h.k[0] + h.i] = performance.now() / 1000 + .2; beep('hit'); } else { beep(r.fx === 'water' ? 'water' : 'grow'); if (r.item) { view.popAt(h, r.item); hint = `${G.name(r.item)} +${r.n}`; clearTimeout(touch.t); touch.t = setTimeout(() => { hint = ''; render(); }, 2000); } else if (r.fx === 'love') view.popAt(h, 'heart'); else if (r.fx === 'crow') { view.popAt(h, 'crow'); hint = '훠이! 까마귀를 쫓았어요'; } }
+  store(); render();
 }
-const onPlot = i => {
-  sel = i; const p = S.plots[i], t = G.ripe(p) && (tool === 'water' || tool === 'plant') ? 'harvest' : tool; if (t === 'look') { beep('tap'); return render(); }
-  const r = t === 'plant' ? run('plant', i, seed) : run(t, i);
-  if (r.ok) { view.go(i); beep(t === 'water' ? 'water' : 'grow'); if (r.item) { view.pop(i, r.item); if (calm.matches) toast(`${G.name(r.item)} +${r.n}`, '', r.item); } } render();
-};
-const DO = {
-  plot: i => onPlot(+i), tool(k) { tool = k; sel = null; beep('tap'); render(); }, seed(k) { seed = k; sel = null; beep('tap'); render(); },
-  tab(k) { tab = k; armed = null; beep('tap'); render(); if (small.matches) window.scrollTo(0, 0); },
-  clear: i => { const r = run('clear', +i); if (r.ok) toast(r.msg + '. 되돌리기로 취소할 수 있어요'); render(); },
-  undo() { if (!undo.length) return toast('되돌릴 일이 없어요', 'err'); S = JSON.parse(undo.pop()); armed = null; beep('tap'); store(); render(); },
-  accept(id) { const r = run('accept', +id); if (r.ok) { beep('grow'); toast('약속했어요', '', 'note'); } render(); },
-  choose(id) { const r = run('choose', +id); if (r.ok) { beep('win'); toast(r.msg, '', 'fest'); } render(); },
-  extend(id) { const r = run('extend', +id); if (r.ok) toast(r.msg); render(); if (dlgKind === 'end') { close(); endDlg0(); } },
-  deliver(id) { const r = run('deliver', +id); if (r.ok) { beep('coin'); toast(r.msg, '', 'coin'); } render(); if (dlgKind === 'end') { close(); endDlg0(); } },
-  care(k) { const r = run('care', k); if (r.ok) { beep('grow'); toast(r.msg, '', 'heart'); } render(); if (dlgKind === 'end') { close(); endDlg0(); } }, goto(k) { close(); DO.tab(k); }, animal(k) { const r = run('animal', k); if (r.ok) { beep('win'); toast(r.msg, '', 'heart'); } render(); },
-  up(k) { const r = run('up', k); if (r.ok) { beep('win'); toast(r.msg, '', k.startsWith('field') ? 'field' : k); } render(); },
-  sell(k) { const { b, g } = G.split(k); if (G.reserved(S, b) && g !== 0 && armed !== k) { armed = k; return render(); } const again = armed === k, r = run('sell', k); if (r.ok) beep('coin'); if (again && S.inv[k]) armed = k; render(); },
-  craft(b) { const r = run('craft', b, herb); if (r.ok) { beep('push'); render(); craftDlg(); } else render(); },
-  push() { const r = run('push'); if (r.ok) { beep(r.win ? 'win' : 'lose'); craftDlg(); render(); } },
-  finish() { const r = run('finish'); if (r.ok) { beep('grow'); toast(r.msg, '', 'hammer'); close(); render(); } },
-  end() { if (!busy) endDlg(); }, sleep: goNight, close: () => { close(); render(); }, menu: menuDlg, how: () => dialog('how', `<h2>이렇게 해요</h2>${HOW}<div class="foot"><span></span>${btn('close', '알겠어요')}</div>`),
-  mute() { mute = !mute; store(); render(); menuDlg(); }, tip() { tip = false; store(); render(); }, tiptoggle() { tip = !tip; store(); render(); menuDlg(); },
-  title: () => title(), resume: start, new: m => S && !S.over ? title(m) : fresh(m), 'new!': fresh,
-  rewind(d) { S = JSON.parse(snaps[d]); rewound = true; for (const k in snaps) if (+k > +d) delete snaps[k]; undo = []; close(); store(); start(); },
-};
-const endDlg0 = () => { if (endCheck().length) endDlg(); };
-document.addEventListener('click', e => {
-  const b = e.target.closest('[data-a]'); if (!b || busy) return; const inDlg = $('dlg').contains(b); if (inDlg && performance.now() - dlgAt < 350) return; if (!inDlg) opener = b.dataset.a; const [k, ...a] = b.dataset.a.split(' ');
-  if (b.getAttribute('aria-disabled') === 'true' && ['choose', 'close'].includes(k)) return; DO[k](...a);
+let drag = null; const at = e => { const r = $('cv').getBoundingClientRect(); return view.hit(e.clientX - r.left, e.clientY - r.top, S); }, idOf = h => h ? h.k + h.i : '';
+$('cv').addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); if (e.pointerType === 'mouse') $('cv').focus({ preventScroll: true }); try { $('cv').setPointerCapture(e.pointerId); } catch (x) { /* 없어도 된다 */ } cur = null; const h = at(e); drag = { h, x: e.clientX, done: new Set() }; if (e.pointerType === 'mouse') begin(); });
+// 손가락은 위아래로 밀면 화면이 움직이고, 톡 치거나 옆으로 쓸면 일한다. 그래서 어느 쪽인지 정해질 때까지 기다린다
+const begin = () => { if (!drag || drag.on) return; drag.on = true; drag.done.add(idOf(drag.h)); touch(drag.h); };
+$('cv').addEventListener('pointermove', e => { const h = at(e); if (drag && !drag.on && Math.abs(e.clientX - drag.x) > 8) begin(); if (drag) { if (!drag.on) return; if (h && h.k === 'plot' && !drag.done.has(idOf(h))) { drag.done.add(idOf(h)); touch(h, true); } } else if (e.pointerType === 'mouse') cur = h && h.k !== 'animal' ? h : null; });
+$('cv').addEventListener('pointerup', () => { begin(); drag = null; }); $('cv').addEventListener('pointercancel', () => { drag = null; }); $('cv').addEventListener('pointerleave', () => { if (!drag) cur = null; });
+$('cv').addEventListener('keydown', e => {
+  const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (D) { e.preventDefault(); if (!cur) cur = { k: 'plot', i: 0 }; else if (cur.k === 'tree') cur = D[1] > 0 ? { k: 'plot', i: 2 + cur.i } : { k: 'tree', i: Math.max(0, Math.min(2, cur.i + D[0])) }; else { const x = cur.i % 6, y = Math.floor(cur.i / 6); cur = y + D[1] < 0 ? { k: 'tree', i: Math.max(0, Math.min(2, x - 2)) } : { k: 'plot', i: Math.min(3, y + D[1]) * 6 + Math.max(0, Math.min(5, x + D[0])) }; } }
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (cur) touch(cur); }
 });
-document.addEventListener('change', e => { if (e.target.id === 'herb') { herb = e.target.checked; render(); } });
-document.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') return e.preventDefault(); if (!S || $('game').hidden || $('dlg').open || e.ctrlKey || e.metaKey || e.altKey || busy) return; const n = '12345'.indexOf(e.key); if (n >= 0) DO.tool(TOOLS[n][0]); else if (e.key === 'z') DO.undo(); });
+const setTab = k => { U.tab = k; beep('tap'); render(); if (small.matches) window.scrollTo(0, 0); };
+const show = id => { const e = $(id); if (e) { e.scrollIntoView({ block: 'center' }); const b = e.querySelector('.btn'); if (b) b.focus({ preventScroll: true }); } };
+const DO = {
+  tab: setTab, go(t, sub) { U[t] = sub; setTab(t); }, tool(k) { U.tool = k; hint = ''; beep('tap'); render(); }, seed(k) { U.seed = k; beep('tap'); render(); }, st(k) { U.st = k; beep('tap'); render(); }, town(k) { U.town = k; beep('tap'); render(); }, book(k) { U.book = k; beep('tap'); render(); }, dex(k) { U.dex = k; beep('tap'); render(); },
+  recipe(b) { U.st = G.RECIPES[b].at; setTab('work'); show('r-' + b); }, goods(k) { U.town = 'buy'; setTab('town'); show('g-' + k); },
+  accept(id) { if (act('accept', +id).ok) { beep('grow'); toast('맡았어요. 시간이 흐르기 시작해요', '', 'note'); } render(); }, drop(id) { if (act('drop', +id).ok) toast('약속을 내려놓았어요'); render(); },
+  deliver(id) { const r = act('deliver', +id); if (r.ok) { beep('coin'); toast(`+${r.gold.toLocaleString()}전${r.tip ? `, 솜씨 덤 ${r.tip}` : ''}${r.bonus ? `, 연속 덤 ${r.bonus}` : ''}`, '', 'coin'); } render(); },
+  buy(k, n) { if (act('buy', k, +n).ok) beep('coin'); render(); }, sell(k, n) { const r = act('sell', k, Math.min(+n, free[k] || 0)); if (r.ok) { beep('coin'); toast(`+${r.gold}전`, '', 'coin'); } render(); },
+  fill(b) { let ok = true; for (const [i, n] of lacks(b)) if (G.GOODS[i] && ok) ok = act('buy', i, n).ok; if (ok) beep('coin'); render(); },
+  station(k) { const r = act('station', k); if (r.ok) { beep('win'); toast(r.t, '', stIcon(k)); } render(); }, fix(k) { const r = act('fix', k); if (r.ok) { beep('win'); toast(r.t, '', k); view.bg = null; } render(); },
+  buyAnimal(k) { const r = act('buyAnimal', k); if (r.ok) { beep('win'); toast(r.t, '', 'heart'); } render(); }, animal(id) { const r = act('animal', +id); if (r.ok) { beep('grow'); if (r.item) toast(`${G.name(r.item)} +${r.n}`, '', r.item); } render(); },
+  unjar(id) { const r = act('unjar', +id); if (r.ok) { beep('grow'); toast(`${G.name(r.item)} +${r.n}`, '', r.item); } render(); }, repay(n) { const r = act('repay', +n); if (r.ok) { beep('coin'); toast(`${r.n.toLocaleString()}전을 갚았어요`, '', 'house'); } render(); },
+  make(b) { mk = null; makeDlg(b); }, num(d) { mk.n += +d; makeDlg(mk.b); dlgAt = 0; const e = document.querySelector(`#dlg [data-a="num ${d}"]`); if (e) e.focus(); }, begin: miniDlg, quick: () => finish(60, true),
+  pause() { paused = !paused; beep('tap'); render(); }, fast() { fast = !fast; beep('tap'); render(); }, menu: menuDlg, mute() { U.mute = !U.mute; store(); menuDlg(); }, how: () => dialog('how', `<h2>이렇게 해요</h2>${HOW}<div class="foot"><span></span>${btn('close', '알겠어요', 'red')}</div>`), close() { close(); render(); },
+  title: () => title(), resume: start, new: m => S ? title(m) : fresh(m), 'new!': fresh,
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const inD = $('dlg').contains(b); if (inD && performance.now() - dlgAt < 300) return; if (!inD) opener = b.dataset.a; if (b.getAttribute('aria-disabled') === 'true') return beep('bad'); const [k, ...a] = b.dataset.a.split(' '); DO[k](...a); });
+document.addEventListener('change', e => { if (e.target.id === 'best') U.best = e.target.checked; });
+document.addEventListener('pointerdown', () => { pressed = true; }, true); for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, () => { pressed = false; }, true);
+document.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') return e.preventDefault(); if (!S || $('game').hidden || $('dlg').open || e.ctrlKey || e.metaKey || e.altKey) return; const n = '123'.indexOf(e.key); if (n >= 0) DO.tool(TOOLS[n][0]); else if (e.key === 'p') DO.pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) store(); });
 
-let last = 0; function loop(t) { requestAnimationFrame(loop); if (t - last < 70 || document.hidden) return; last = t; if (!$('title').hidden) poster.draw(demo, t / 1000); else if (S && (!small.matches || tab === 'farm') && view.s) view.draw(S, t / 1000); }
-let rz = 0; const ro = new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (!$('title').hidden) poster.size($('title').clientWidth); else render(); }); }); ro.observe(document.body);
-function boot(d) { load(d && d.S ? d : null); if (d && d.S && d.live) start(); else title(); requestAnimationFrame(loop); }
+// ---------- 시간 ----------
+// 상자가 열려 있거나 화면을 떠나면 시간이 멈춘다. 손놀림 게임을 하는 동안은 흐른다
+let last = 0, drawn = 0, shown = 0, saved = 0;
+function loop(t) {
+  requestAnimationFrame(loop); const dt = Math.min(.25, (t - last) / 1000); last = t; if (document.hidden) return;
+  if (!$('title').hidden) { if (t - drawn > 70) { drawn = t; poster.draw(demo, t / 1000); } return; } if (!S) return;
+  if (!paused && (!$('dlg').open || dlgKind === 'mini')) G.tick(S, dt * (fast && dlgKind !== 'mini' ? 3 : 1));
+  if (t - shown > 400 && !pressed) { shown = t; if (S.ev.length || S.report || S.over === 1) drain(); render(); } if (t - saved > 5000) { saved = t; store(); }
+  if (t - drawn > 50 && (!small.matches || U.tab === 'farm') && view.s) { drawn = t; view.sel = cur; view.draw(S, t / 1000); }
+}
+let rz = 0; new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (!$('title').hidden) poster.size($('title').clientWidth, 440); else { render(); resize(); } }); }).observe(document.body);
+function boot(d) { load(d && d.S ? d : null); if (d && d.S && d.live && S) start(); else title(); requestAnimationFrame(loop); }
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ ...pack(), live: !$('game').hidden }));
 if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
-window.__game = { get S() { return S; }, set S(v) { S = v; render(); } };
+window.__game = { get S() { return S; }, set S(v) { S = v; render(); }, get mini() { return mini; }, view, U };
 })();

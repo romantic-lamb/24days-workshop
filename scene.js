@@ -62,7 +62,9 @@ class Scene {
       c.fillStyle = d; c.fillRect(x + 1, y + 1, 26, 26); c.fillStyle = m; c.fillRect(x + 2, y + 1, 24, 25); for (let r = 0; r < 4; r++) { c.fillStyle = d; c.fillRect(x + 2, y + 5 + r * 6, 24, 1); c.fillStyle = l; c.fillRect(x + 2, y + 2 + r * 6, 24, 1); }
       if (p.c) {
         const C = Game.CROPS[p.c], q = Math.min(1, p.g / C.t), st = q >= 1 ? 3 : q < .12 ? 0 : q < .45 ? 1 : 2, hop = st === 3 && !calm.matches ? Math.round(Math.abs(Math.sin(f * 2.4 + i)) * 1.6) : 0; c.drawImage(A[p.c + st], x + 2 + sh, y + 1 - hop);
-        if (st < 3) { c.fillStyle = '#4b2d3a'; c.fillRect(x + 4, y + 24, 20, 3); c.fillStyle = wet ? '#94d865' : '#c9b8a8'; c.fillRect(x + 5, y + 25, Math.max(1, Math.round(q * 18)), 1); if (!wet) { const b = Math.floor(f * 2 + i) % 2; c.drawImage(A.drop, x + 9, y + 2 - b); } }
+        if (st < 3) { c.fillStyle = '#4b2d3a'; c.fillRect(x + 4, y + 24, 20, 3); c.fillStyle = wet ? '#94d865' : '#c9b8a8'; c.fillRect(x + 5, y + 25, Math.max(1, Math.round(q * 18)), 1); if (!wet) { const b = Math.floor(f * 2 + i) % 2; c.drawImage(A.drop, x + 12, y + 3 - b); }
+          // 무엇을 심었는지 알 수 있게 다 자랄 때까지 작물 그림표를 붙여 둔다
+          c.fillStyle = '#4b2d3a'; c.fillRect(x + 1, y + 1, 13, 13); c.fillStyle = '#fff8ea'; c.fillRect(x + 2, y + 2, 11, 11); c.drawImage(A[p.c], x + 2, y + 2, 11, 11); }
         else if (Math.floor(f * 3 + i * 1.7) % 5 === 0) { c.fillStyle = '#fff'; c.fillRect(x + 21, y + 3, 1, 5); c.fillRect(x + 19, y + 5, 5, 1); }
       }
       if (p.weed) c.drawImage(A.weeds, x + 2, y + 2);

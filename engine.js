@@ -306,7 +306,7 @@ const ACT = {
     }
     if (p.weed) { p.weed = 0; return yes({ fx: 'weed' }); }
     if (ripe(p)) { const c = p.c, K = CROPS[c], n = p.f ? Math.max(1, Math.round(K.y * (S.fix.green ? 1 : p.f))) : yieldOf(S, c); add(S, c, n); tally(S, 'h_' + c, n); tally(S, 'harvest', n); p.h++; if (K.re && p.h < 3) p.g = K.t - K.re; else { p.c = null; p.g = p.h = 0; } return yes({ fx: 'harvest', item: c, n }); }
-    return no(p.c ? (p.w > 0 ? `아직 자라는 중이에요. ${Math.floor(p.g / CROPS[p.c].t * 100)}% 자랐어요` : '목말라해요. 물을 주세요') : '빈 밭이에요. 씨앗을 심어 보세요');
+    return no(p.c ? `${name(p.c)}: ${Math.floor(p.g / CROPS[p.c].t * 100)}% 자랐어요. ` + (p.w > 0 ? (p.weed ? '잡초 때문에 더디게 자라요' : '잘 자라는 중이에요') : '목말라서 멈췄어요. 물을 주세요') : '빈 밭이에요. 씨앗을 심어 보세요');
   },
   water(S, i) { const p = S.plots[i]; if (p.ob) return no('먼저 치워야 해요'); if (p.w > .25) return no('이미 촉촉해요'); p.w = S.fix.well ? 1 : .5; return yes({ fx: 'water' }); },
   plant(S, i, c) { const p = S.plots[i], K = CROPS[c]; if (p.ob) return no('먼저 치워야 해요'); if (p.weed) { p.weed = 0; return yes({ fx: 'weed' }); } if (p.c) return no('이미 자라고 있어요'); if (S.gold < K.seed) return no('씨앗 살 돈이 모자라요'); S.gold -= K.seed; p.c = c; p.f = fit(S, c); p.g = p.h = 0; return yes({ fx: 'plant' }); },

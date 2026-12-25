@@ -83,6 +83,9 @@ class Scene {
     for (const e of this.fx) { e.t += dt; c.globalAlpha = Math.max(0, 1 - e.t * 1.1); c.drawImage(A[e.n], e.x, Math.round(e.y - e.t * 22)); } c.globalAlpha = 1; this.fx = this.fx.filter(e => e.t < .9);
     if (w === 'rain' || w === 'storm') { c.fillStyle = w === 'rain' ? '#d9efffbb' : '#e6e9ffcc'; for (let i = 0; i < W / 3; i++) { const y = (hash(i, 3) * H + (calm.matches ? 0 : f * 170)) % H, x = (hash(i, 7) * W - y * .15 + W) % W; c.fillRect(Math.floor(x), Math.floor(y), 1, 4); } }
     if (w === 'snow') { c.fillStyle = '#ffffffee'; for (let i = 0; i < W / 4; i++) c.fillRect(Math.floor((hash(i, 5) * W + Math.sin(f + i) * 3 + W) % W), Math.floor((hash(i, 2) * H + (calm.matches ? 0 : f * 14)) % H), i % 3 ? 1 : 2, i % 3 ? 1 : 2); }
+    // 하루의 빛: 아침, 낮, 노을, 밤
+    const k = S.clock || 0, tint = k < .06 ? ['255,190,120', .2 * (1 - k / .06)] : k > .88 ? ['34,28,84', Math.min(.4, (k - .88) / .08 * .4)] : k > .72 ? ['255,140,70', (k - .72) / .16 * .22] : null;
+    if (tint) { c.fillStyle = `rgba(${tint[0]},${tint[1].toFixed(3)})`; c.fillRect(0, 0, W, H); if (k > .9) { c.fillStyle = '#ffe08a'; c.fillRect(ox + 14, 34, 4, 3); c.fillRect(ox + 20, 34, 4, 3); } }
     if (w === 'storm') { c.fillStyle = '#2f2a5a33'; c.fillRect(0, 0, W, H); } if (w === 'heat') { c.fillStyle = '#ff9d3c1f'; c.fillRect(0, 0, W, H); }
   }
 }

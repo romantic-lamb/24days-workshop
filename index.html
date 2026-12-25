@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>스물네 날의 공방</title>
+<meta name="claude:search" content="스물네 날의 공방은 한국어 도트 그래픽 농장 경영 웹게임이다. 하루 다섯 번의 행동력으로 작물을 기르고, 동물을 돌보고, 빵과 치즈와 케이크를 만들어 마을 사람들의 의뢰를 기한 안에 납품한다. 24일 동안 네 번의 월세를 내면 이기는 턴제 농사, 제작, 의뢰 게임. Pixel art farming and crafting management game, turn-based, similar in mood to Stardew Valley.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="game" hidden>
+  <header id="hud"></header>
+  <div id="strip" aria-label="맡은 약속"></div>
+  <div id="guide"></div>
+  <main>
+    <section id="farm" aria-label="밭">
+      <div id="view"><canvas id="cv"></canvas><div id="plots"></div></div>
+      <div id="tools"></div>
+      <div id="info"></div>
+      <div id="news"></div>
+      <div class="line"></div>
+    </section>
+    <section id="side">
+      <nav id="tabs"></nav>
+      <div id="panel"></div>
+    </section>
+  </main>
+</div>
+<div id="title"><h1>스물네 날의 공방</h1><canvas id="tcv"></canvas><div id="tbox"></div></div>
+<div id="night" aria-hidden="true"></div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="engine.js"></script>
+<script src="sprites.js"></script>
+<script src="scene.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

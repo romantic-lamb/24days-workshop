@@ -2,6 +2,11 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--grass);color:var(--ink);font:15px/1.6 Galmuri14,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
+/* 휴대폰에서 꾹 누를 때 글자나 그림이 선택되거나 메뉴가 뜨지 않게 한다 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{touch-action:manipulation}img,canvas{-webkit-user-drag:none;pointer-events:auto}img{pointer-events:none}
+dialog{overscroll-behavior:contain}
 [hidden]{display:none!important}
 h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
 /* 굵은 갈무리체는 ㅌ과 ㄹ이 뭉개져 보통이 보동으로 읽힌다. 보통 굵기에 그림자를 겹쳐 굵게 보이게 한다 */

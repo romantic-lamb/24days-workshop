@@ -14,6 +14,7 @@ class Mini {
   constructor(cv, kind, lv, item, done, snd, slow) {
     this.rate = slow && kind !== 'spin' ? .65 : 1;
     Object.assign(this, { cv, kind, lv, item, done, snd, t: 0, on: false, over: false, hold: false, marks: [], sc: [], msg: '' }); cv.width = W; cv.height = H; this.c = cv.getContext('2d'); this.ac = new AbortController(); const o = { signal: this.ac.signal };
+    for (const k of ['touchstart', 'touchmove', 'touchend']) cv.addEventListener(k, e => e.preventDefault(), { signal: this.ac.signal, passive: false });
     cv.addEventListener('pointerdown', e => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 없어도 된다 */ } this.down(this.at(e)); }, o); cv.addEventListener('pointermove', e => this.move(this.at(e)), o); for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, () => this.up(), o);
     addEventListener('keydown', e => { if (this.over) return; const a = { ArrowLeft: 0, ArrowUp: 1, ArrowRight: 2 }[e.key]; if (kind === 'weave' && a != null) { e.preventDefault(); if (!e.repeat) this.key(a); } else if (e.key === ' ' && kind !== 'weave') { e.preventDefault(); if (!e.repeat) this.down(null); } }, o); addEventListener('keyup', e => { if (e.key === ' ' && kind !== 'weave') { e.preventDefault(); this.up(); } }, o);
     addEventListener('blur', () => this.up(), o);

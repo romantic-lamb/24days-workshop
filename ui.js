@@ -218,6 +218,7 @@ const DO = {
   title: () => title(), resume: start, new: m => S ? title(m) : fresh(m), 'new!': fresh,
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || busy) return; const inD = $('dlg').contains(b); if (inD && performance.now() - dlgAt < 300) return; if (!inD) opener = b.dataset.a; if (b.getAttribute('aria-disabled') === 'true') return beep('bad'); const [k, ...a] = b.dataset.a.split(' '); DO[k](...a); });
+for (const k of ['contextmenu', 'selectstart', 'dragstart']) document.addEventListener(k, e => { if (!e.target.closest || !e.target.closest('a')) e.preventDefault(); });
 document.addEventListener('change', e => { if (e.target.id === 'best') U.best = e.target.checked; });
 document.addEventListener('pointerdown', () => { pressed = true; }, true); for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, () => { pressed = false; }, true);
 document.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') return e.preventDefault(); if (!S || $('game').hidden || busy || $('dlg').open || e.ctrlKey || e.metaKey || e.altKey) return; const n = '123'.indexOf(e.key); if (n >= 0) DO.tool(TOOLS[n][0]); });
